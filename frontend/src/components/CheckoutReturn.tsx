@@ -21,6 +21,9 @@ function checkoutReturnFromUrl(): Return | null {
   return bank ? { provider: "bank", id: bank } : null;
 }
 
+// Where a bank card renewal is cancelled (a private link with the subscription id).
+const CANCEL_PAGE = "https://www.crmscoring.com/cancel.html";
+
 const CONFIRM = { stripe: confirmCheckout, bank: confirmBankCard };
 
 // The buyer comes back to /?checkout=<session id> after paying. This
@@ -110,6 +113,19 @@ export function CheckoutReturn({ onDone }: { onDone: () => void }) {
             </button>
           </div>
           <p className="text-xs text-text/75">{t("ret.keyHowTo")}</p>
+          {phase.result.renews && phase.result.subscription_id && (
+            <p className="text-xs text-text/75">
+              {t("ret.renews")}{" "}
+              <a
+                className="text-accent underline"
+                href={`${CANCEL_PAGE}?id=${encodeURIComponent(phase.result.subscription_id)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {t("ret.cancelLink")}
+              </a>
+            </p>
+          )}
           <button className="text-xs text-text/70 underline hover:text-heading" onClick={close}>
             {t("common.close")}
           </button>

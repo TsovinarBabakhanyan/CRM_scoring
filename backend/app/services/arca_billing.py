@@ -6,9 +6,13 @@ and password, a test one first and a live one once the site is approved,
 and the money lands in the merchant's account at that bank. It converts
 to AMD if the account is in drams.
 
-Unlike Stripe, these are one-off payments: each order buys one
-month or one year of a plan. Nothing renews by itself, so there is
-nothing to cancel. The buyer pays again for the next period. The plan,
+Each order buys one month or one year of a plan. When the buyer asks for
+automatic renewal, the order carries a clientId: the gateway then keeps
+the card (a "binding") and later periods are charged to it with
+charge_binding() -- no card page, no CVC. Saving cards has to be switched
+on for the merchant by the bank (ask for "bindings" / recurring payments);
+without it the order is simply a one-off payment. unbind() deletes the
+saved card when renewal is cancelled. The plan,
 interval and workspace travel with the order in its jsonParams, and the
 order number starts with the time it was created, so the paid period can
 always be worked out again from the order alone.
@@ -77,6 +81,7 @@ class ArcaBilling:
         fail_url: str,
         email: str | None = None,
         lang: str = "en",
+        client_id: str | None = None,
     ) -> dict:
         """Registers an order; returns its id, our order number and the
         bank's card page URL to send the buyer to."""
@@ -96,6 +101,9 @@ class ArcaBilling:
         }
         if email:
             params["email"] = email
+        if client_id:
+            # Asks the gateway to save the card for later renewals.
+            params["clientId"] = client_id
         result = self._req("register.do", params)
         if str(result.get("errorCode") or "0") != "0" or not result.get("formUrl"):
             raise BillingError(400, f"Bank gateway: {result.get('errorMessage') or 'order was refused'}")
@@ -110,6 +118,7 @@ class ArcaBilling:
         if error != "0":
             raise BillingError(502, f"Bank gateway: {result.get('errorMessage') or error}")
         params = {p.get("name"): p.get("value") for p in result.get("merchantOrderParams") or [] if p.get("name")}
+        binding = result.get("bindingInfo") or {}
         return {
             "id": order_id,
             "order_number": result.get("orderNumber") or "",
@@ -117,4 +126,52 @@ class ArcaBilling:
             "amount": result.get("amount"),
             "currency": str(result.get("currency") or ""),
             "metadata": params,
+            # Set when the gateway saved the card (automatic renewal).
+            "binding_id": binding.get("bindingId") or None,
+            "client_id": binding.get("clientId") or None,
         }
+
+    def charge_binding(
+        self,
+        *,
+        binding_id: str,
+        client_id: str,
+        amount: int,
+        currency: str,
+        description: str,
+        metadata: dict,
+        return_url: str,
+    ) -> dict:
+        """Charges a saved card for the next period, without the buyer.
+        Returns the new order like get_order() (paid tells if it went through)."""
+        code = CURRENCY_CODES.get(currency.upper())
+        if code is None:
+            raise BillingError(400, f"The bank gateway can't charge in {currency}.")
+        order_number = new_order_number()
+        registered = self._req("register.do", {
+            "orderNumber": order_number,
+            "amount": str(amount),
+            "currency": code,
+            "returnUrl": return_url,
+            "description": description[:99],
+            "clientId": client_id,
+            "features": "AUTO_PAYMENT",
+            "jsonParams": json.dumps({k: v for k, v in metadata.items() if v}),
+        })
+        if str(registered.get("errorCode") or "0") != "0" or not registered.get("orderId"):
+            raise BillingError(400, f"Bank gateway: {registered.get('errorMessage') or 'renewal was refused'}")
+        order_id = registered["orderId"]
+        paid = self._req("paymentOrderBinding.do", {"mdOrder": order_id, "bindingId": binding_id})
+        if str(paid.get("errorCode") or "0") != "0":
+            # Declined (no funds, expired card...): report it as unpaid.
+            return {"id": order_id, "order_number": order_number, "paid": False, "amount": amount,
+                    "currency": code, "metadata": metadata, "binding_id": binding_id, "client_id": client_id,
+                    "error": paid.get("errorMessage") or str(paid.get("errorCode"))}
+        return self.get_order(order_id)
+
+    def unbind(self, binding_id: str) -> None:
+        """Deletes a saved card. Already deleted counts as done."""
+        result = self._req("unBindCard.do", {"bindingId": binding_id})
+        error = str(result.get("errorCode") or "0")
+        if error not in ("0", "2"):  # 2: binding already inactive
+            raise BillingError(502, f"Bank gateway: {result.get('errorMessage') or error}")

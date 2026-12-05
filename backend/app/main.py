@@ -1,3 +1,5 @@
+import asyncio
+import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -10,6 +12,7 @@ from loguru import logger
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
+from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from . import storage
@@ -30,6 +33,20 @@ configure_logging()
 FRONTEND_DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
 
 
+# How often saved bank cards are checked for renewal (seconds); 0 turns it off.
+BANK_RENEWAL_INTERVAL = int(os.getenv("BANK_RENEWAL_INTERVAL", "3600"))
+
+
+async def _bank_renewal_loop() -> None:
+    """Charges bank card subscriptions whose period has ended, every hour."""
+    while True:
+        try:
+            await run_in_threadpool(billing.renew_due_bank_subscriptions)
+        except Exception as exc:  # noqa: BLE001 - keep the loop alive
+            logger.exception("Bank renewal run failed: {}", exc)
+        await asyncio.sleep(BANK_RENEWAL_INTERVAL)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     license_info = verify_license()
@@ -37,7 +54,10 @@ async def lifespan(app: FastAPI):
         logger.info("Licensed to {} ({} plan)", license_info.customer_email, license_info.plan)
     else:
         logger.info("No valid LICENSE_KEY set — running in trial mode.")
+    renewals = asyncio.create_task(_bank_renewal_loop()) if BANK_RENEWAL_INTERVAL > 0 else None
     yield
+    if renewals:
+        renewals.cancel()
 
 
 app = FastAPI(title="AI Lead Generation & Scoring Agent", lifespan=lifespan)

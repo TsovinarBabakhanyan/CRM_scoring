@@ -238,6 +238,9 @@
   .checkout .key { display: block; word-break: break-all; font-family: "IBM Plex Mono", monospace; font-size: 0.75rem; background: var(--accent-bg); color: var(--text-h); padding: 8px 10px; border-radius: 6px; margin: 8px 0; }
   .checkout .error { color: var(--hot); font-size: 0.85rem; }
   .checkout #bank-checkout:not([hidden]) ~ #card-checkout:not([hidden]) { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border); }
+  .checkout .renew { display: flex; align-items: center; gap: 8px; margin: 12px 0 2px; font-weight: 600; cursor: pointer; }
+  .checkout .renew input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
+  .checkout #renew-note { margin: 0 0 14px; }
   .checkout button:disabled { opacity: 0.55; cursor: not-allowed; transform: none; box-shadow: none; }
 
   footer { padding: 36px 0 48px; border-top: 1px solid var(--border); text-align: center; color: var(--text-muted); font-size: 0.85rem; }
@@ -397,7 +400,9 @@
         </div>
         <!-- Card payment through the bank (any Visa, Mastercard or ArCa card) appears once the server says it's switched on. -->
         <div id="bank-checkout" hidden>
-          <p class="fine" data-i18n="bank.fine">Pay by card — Visa, Mastercard or ArCa, from any bank. One payment for the period you picked; it doesn't renew by itself. Your license key is shown and emailed right after.</p>
+          <p class="fine" data-i18n="bank.fine">Pay by card — Visa, Mastercard or ArCa, from any bank. Your license key is shown and emailed right after.</p>
+          <label class="renew"><input type="checkbox" id="auto-renew" checked onchange="updateRenewNote()" /> <span data-i18n="renew.label">Renew automatically</span></label>
+          <p class="fine" id="renew-note">Renews every period; cancel any time.</p>
           <label><span data-i18n="bank.email">Email for your license key</span>
             <input type="email" id="bank-email" autocomplete="email" placeholder="you@company.com" />
           </label>
@@ -453,7 +458,12 @@
     // the same language.
     var I18N = {
       en: {
-        "bank.fine": "Pay by card — Visa, Mastercard or ArCa, from any bank. One payment for the period you picked; it doesn't renew by itself. Your license key is shown and emailed right after.",
+        "bank.fine": "Pay by card — Visa, Mastercard or ArCa, from any bank. Your license key is shown and emailed right after.",
+        "renew.label": "Renew automatically",
+        "renew.on": "Renews every {period}; cancel any time.",
+        "renew.off": "One payment for one {period}; it won't renew. Pay again when you want to continue.",
+        "renew.month": "month",
+        "renew.year": "year",
         "bank.email": "Email for your license key",
         "bank.pay": "Pay by card",
         "bank.opening": "Opening the secure card page…",
@@ -522,7 +532,12 @@
         "footer.guardrails": "AI Guardrails"
       },
       ru: {
-        "bank.fine": "Оплата картой — Visa, Mastercard или ArCa любого банка. Один платёж за выбранный период, без автоматического продления. Ключ лицензии показывается и приходит на почту сразу после оплаты.",
+        "bank.fine": "Оплата картой — Visa, Mastercard или ArCa любого банка. Ключ лицензии показывается и приходит на почту сразу после оплаты.",
+        "renew.label": "Продлевать автоматически",
+        "renew.on": "Продлевается каждый {period}; отменить можно в любой момент.",
+        "renew.off": "Один платёж за один {period}, без продления. Оплатите снова, когда захотите продолжить.",
+        "renew.month": "месяц",
+        "renew.year": "год",
         "bank.email": "Почта для ключа лицензии",
         "bank.pay": "Оплатить картой",
         "bank.opening": "Открываем защищённую страницу оплаты…",
@@ -591,7 +606,12 @@
         "footer.guardrails": "Принципы ИИ"
       },
       hy: {
-        "bank.fine": "Վճարեք քարտով՝ Visa, Mastercard կամ ArCa, ցանկացած բանկի։ Մեկ վճարում ընտրված ժամանակահատվածի համար, առանց ավտոմատ երկարաձգման։ Լիցենզիայի բանալին ցույց է տրվում և ուղարկվում էլ. փոստով անմիջապես վճարումից հետո։",
+        "bank.fine": "Վճարեք քարտով՝ Visa, Mastercard կամ ArCa, ցանկացած բանկի։ Լիցենզիայի բանալին ցույց է տրվում և ուղարկվում էլ. փոստով անմիջապես վճարումից հետո։",
+        "renew.label": "Երկարաձգել ավտոմատ",
+        "renew.on": "Երկարաձգվում է յուրաքանչյուր {period}․ կարող եք չեղարկել ցանկացած պահի։",
+        "renew.off": "Մեկ վճարում մեկ {period}ի համար՝ առանց երկարաձգման։ Վճարեք կրկին, երբ ցանկանաք շարունակել։",
+        "renew.month": "ամիս",
+        "renew.year": "տարի",
         "bank.email": "Էլ. հասցե լիցենզիայի բանալու համար",
         "bank.pay": "Վճարել քարտով",
         "bank.opening": "Բացվում է անվտանգ վճարման էջը…",
@@ -787,6 +807,7 @@
       $("bank-checkout").hidden = true;
       $("bank-pay").disabled = false;
       $("bank-pay").textContent = t("bank.pay");
+      updateRenewNote();
       api("/billing/config").then(function (config) {
         if (checkoutPlan !== plan) return;
         var cardToo = !!config.checkout_available;
@@ -796,6 +817,12 @@
         if (!cardToo && !bankToo) formError(t("checkout.unavailable"));
       }, function () {});
     }
+    // Bank card: the bank saves the card and charges it every period until
+    // cancelled, or it's one payment for one period.
+    function updateRenewNote() {
+      var period = t(checkoutPlan && checkoutPlan.interval === "annual" ? "renew.year" : "renew.month");
+      $("renew-note").textContent = t($("auto-renew").checked ? "renew.on" : "renew.off", { period: period });
+    }
     function payByBankCard() {
       if (!checkoutPlan) return;
       formError("");
@@ -803,7 +830,7 @@
       if (email && !$("bank-email").checkValidity()) { $("bank-email").reportValidity(); return; }
       $("bank-pay").disabled = true;
       $("bank-pay").textContent = t("bank.opening");
-      var body = { tier: checkoutPlan.tier, interval: checkoutPlan.interval, source: "site" };
+      var body = { tier: checkoutPlan.tier, interval: checkoutPlan.interval, source: "site", renew: $("auto-renew").checked };
       if (email) body.email = email;
       api("/billing/bank/checkout", {
         method: "POST",
