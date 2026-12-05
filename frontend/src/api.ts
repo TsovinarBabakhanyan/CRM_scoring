@@ -149,13 +149,18 @@ export async function startCheckout(tier: PaidTier, interval: BillingInterval): 
   return handle(res);
 }
 
-// Card payment through the bank's ArCa gateway: one payment for the period,
-// no automatic renewal. Returns the bank's card page URL.
-export async function startBankCardCheckout(tier: PaidTier, interval: BillingInterval): Promise<{ url: string }> {
+// Card payment through the bank's ArCa gateway (Inecobank, ACBA...). With
+// renew, the bank saves the card and it's charged every period until
+// cancelled. Returns the bank's card page URL.
+export async function startBankCardCheckout(
+  tier: PaidTier,
+  interval: BillingInterval,
+  renew = false,
+): Promise<{ url: string }> {
   const res = await apiFetch(`${BASE}/billing/bank/checkout`, {
     method: "POST",
     headers: { "Content-Type": "application/json", ...authHeaders() },
-    body: JSON.stringify({ tier, interval, source: "app" }),
+    body: JSON.stringify({ tier, interval, source: "app", renew }),
   });
   return handle(res);
 }

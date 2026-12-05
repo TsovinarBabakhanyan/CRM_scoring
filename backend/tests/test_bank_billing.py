@@ -138,3 +138,138 @@ def test_paid_order_upgrades_workspace_until_period_end(client, bank_mode, monke
 def test_gateway_currency_codes():
     assert arca_billing.CURRENCY_CODES["USD"] == "840"
     assert arca_billing.CURRENCY_CODES["AMD"] == "051"
+
+
+# ---- Automatic renewal (saved card / ArCa bindings) ----
+
+class RecurringGateway(FakeGateway):
+    """Also saves cards (bindings), charges them and deletes them."""
+
+    def __init__(self):
+        super().__init__()
+        self.decline = False
+        self.unbound = []
+
+    def __call__(self, method, params):
+        if method == "register.do":
+            result = super().__call__(method, params)
+            if params.get("clientId"):
+                self.orders[result["orderId"]]["_client"] = params["clientId"]
+            return result
+        if method == "paymentOrderBinding.do":
+            self.requests.append((method, params))
+            if self.decline:
+                return {"errorCode": "2", "errorMessage": "Declined"}
+            self.pay(params["mdOrder"])
+            return {"errorCode": "0"}
+        if method == "unBindCard.do":
+            self.requests.append((method, params))
+            self.unbound.append(params["bindingId"])
+            return {"errorCode": "0"}
+        return super().__call__(method, params)
+
+    def pay(self, order_id):
+        super().pay(order_id)
+        client = self.orders[order_id].get("_client")
+        if client:
+            self.orders[order_id]["bindingInfo"] = {"clientId": client, "bindingId": f"bind-{client[-4:]}"}
+
+
+@pytest.fixture
+def recurring(bank_mode, monkeypatch):
+    fake = RecurringGateway()
+    fake.issued = bank_mode.issued
+    monkeypatch.setattr(ArcaBilling, "_req", lambda self, method, params: fake(method, params))
+    return fake
+
+
+def _paid_renewing_order(client, gateway, **extra):
+    order_id = client.post(
+        "/api/billing/bank/checkout",
+        json={"interval": "monthly", "email": "buyer@example.com", "renew": True, **extra},
+    ).json()["order_id"]
+    gateway.pay(order_id)
+    return order_id, client.get(f"/api/billing/bank/order/{order_id}").json()
+
+
+def test_renew_asks_the_bank_to_save_the_card(client, recurring):
+    order_id, body = _paid_renewing_order(client, recurring)
+    _, params = [r for r in recurring.requests if r[0] == "register.do"][0]
+    assert params["clientId"].startswith("crm-")
+    assert body["renews"] is True and body["subscription_id"].startswith("bank-sub:")
+    # A reload gives the same subscription, not a second one.
+    again = client.get(f"/api/billing/bank/order/{order_id}").json()
+    assert again["subscription_id"] == body["subscription_id"]
+
+
+def test_without_renew_no_card_is_saved(client, recurring):
+    order_id = client.post("/api/billing/bank/checkout", json={"interval": "monthly"}).json()["order_id"]
+    _, params = recurring.requests[-1]
+    assert "clientId" not in params
+    recurring.pay(order_id)
+    assert "subscription_id" not in client.get(f"/api/billing/bank/order/{order_id}").json()
+
+
+def test_renewal_charges_the_saved_card_and_issues_a_new_key(client, recurring):
+    _, body = _paid_renewing_order(client, recurring)
+    sub = storage.get_bank_subscription(body["subscription_id"])
+
+    assert billing.renew_due_bank_subscriptions(now=sub["period_end"] - 10) == {"renewed": 0, "failed": 0, "ended": 0}
+    counts = billing.renew_due_bank_subscriptions(now=sub["period_end"] + 1)
+
+    assert counts["renewed"] == 1
+    method, params = [r for r in recurring.requests if r[0] == "paymentOrderBinding.do"][0]
+    assert params["bindingId"] == sub["binding_id"]
+    renewal_register = [r for r in recurring.requests if r[0] == "register.do"][-1][1]
+    assert renewal_register["features"] == "AUTO_PAYMENT" and renewal_register["amount"] == "2000"
+    assert len(recurring.issued) == 2  # first period + renewal
+    assert storage.get_bank_subscription(sub["id"])["period_end"] > sub["period_end"]
+    # Not charged twice for the same period.
+    assert billing.renew_due_bank_subscriptions(now=sub["period_end"] + 2)["renewed"] == 0
+
+
+def test_declined_renewal_retries_then_ends(client, recurring):
+    _, body = _paid_renewing_order(client, recurring)
+    sub = storage.get_bank_subscription(body["subscription_id"])
+    recurring.decline = True
+    t = sub["period_end"] + 1
+    assert billing.renew_due_bank_subscriptions(now=t)["failed"] == 1
+    assert billing.renew_due_bank_subscriptions(now=t + 3600)["failed"] == 0  # waits a day
+    assert billing.renew_due_bank_subscriptions(now=t + 86400)["failed"] == 1
+    assert billing.renew_due_bank_subscriptions(now=t + 2 * 86400)["ended"] == 1
+    assert storage.get_bank_subscription(sub["id"])["status"] == "ended"
+    assert recurring.unbound == [sub["binding_id"]]
+    assert len(recurring.issued) == 1
+
+
+def test_cancel_link_stops_renewal_and_deletes_the_card(client, recurring):
+    _, body = _paid_renewing_order(client, recurring)
+    sub_id = body["subscription_id"]
+    resp = client.post(f"/api/billing/bank/subscription/{sub_id}/cancel")
+    assert resp.status_code == 200 and resp.json()["status"] == "cancelled"
+    sub = storage.get_bank_subscription(sub_id)
+    assert recurring.unbound == [sub["binding_id"]]
+
+    assert billing.renew_due_bank_subscriptions(now=sub["period_end"] + 1) == {"renewed": 0, "failed": 0, "ended": 1}
+    assert not [r for r in recurring.requests if r[0] == "paymentOrderBinding.do"]
+
+
+def test_cancel_link_for_unknown_subscription_is_404(client, recurring):
+    assert client.post("/api/billing/bank/subscription/bank-sub:nope/cancel").status_code == 404
+
+
+def test_cancel_subscription_routes_bank_subscriptions(client, recurring):
+    _, body = _paid_renewing_order(client, recurring)
+    result = billing.cancel_subscription(body["subscription_id"], immediately=True)
+    assert result["status"] == "ended"
+    assert storage.get_bank_subscription(body["subscription_id"])["status"] == "ended"
+
+
+def test_bank_without_bindings_falls_back_to_one_off(client, bank_mode):
+    # The plain FakeGateway never saves cards (bindings not switched on).
+    order_id = client.post(
+        "/api/billing/bank/checkout", json={"interval": "monthly", "renew": True}
+    ).json()["order_id"]
+    bank_mode.pay(order_id)
+    body = client.get(f"/api/billing/bank/order/{order_id}").json()
+    assert body["status"] == "ok" and "subscription_id" not in body

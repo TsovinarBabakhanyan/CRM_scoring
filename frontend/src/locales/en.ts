@@ -122,6 +122,8 @@ export const en = {
   "ret.keyIntro": "You're subscribed. Your license key:",
   "ret.keyIntroEmailed": "You're subscribed. Your license key (also emailed to {email}):",
   "ret.keyHowTo": "Set it as LICENSE_KEY in your .env and restart. A fresh key is emailed each billing period.",
+  "ret.renews": "Your card is charged automatically every period until you cancel. Bookmark this private link to cancel any time:",
+  "ret.cancelLink": "Cancel automatic renewal",
   "ret.duplicate": "You're subscribed. Email tsovinar.babakhanyan@hotmail.com for your license key.",
   "ts.errCreate": "Couldn't create your workspace.",
   "ts.connected": "Connected to a custom workspace",
@@ -269,7 +271,12 @@ export const en = {
   "api.tooMany": "Too many attempts from your network. Please wait a while and try again.",
   "api.requestFailed": "Request failed",
   "sub.bankCard": "Pay by card",
-  "sub.bankFine": "Visa, Mastercard or ArCa, from any bank. One payment for this period; it doesn't renew by itself.",
+  "sub.bankFine": "Visa, Mastercard or ArCa, from any bank.",
+  "sub.renewLabel": "Renew automatically",
+  "sub.renewOn": "Renews every {period}; cancel any time.",
+  "sub.renewOff": "One payment for one {period}; it won't renew. Pay again when you want to continue.",
+  "sub.periodMonth": "month",
+  "sub.periodYear": "year",
   "sub.openingBank": "Opening the secure card page…",
 } as const;
 

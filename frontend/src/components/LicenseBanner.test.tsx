@@ -295,7 +295,7 @@ describe("LicenseBanner with bank card payment", () => {
     expect(screen.getByRole("button", { name: /continue to secure checkout/i })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: BANK_CARD }));
 
-    expect(api.startBankCardCheckout).toHaveBeenCalledWith("pro", "monthly");
+    expect(api.startBankCardCheckout).toHaveBeenCalledWith("pro", "monthly", true);
     await waitFor(() => expect(assign).toHaveBeenCalledWith("https://ipay.arca.am/payment/merchants/x/payment_en.html?mdOrder=ord-1"));
   });
 

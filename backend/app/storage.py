@@ -74,6 +74,17 @@ _PASSWORD_RESETS_TABLE_DDL = (
     "token_hash TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, "
     + ("expires_at DOUBLE PRECISION NOT NULL)" if _db.IS_POSTGRES else "expires_at REAL NOT NULL)")
 )
+_REAL = "DOUBLE PRECISION" if _db.IS_POSTGRES else "REAL"
+# Bank card payments that renew automatically: the bank keeps the card
+# (binding_id) and the backend charges it when period_end comes round.
+# status: active | cancelled (runs to period_end) | ended.
+_BANK_SUBSCRIPTIONS_TABLE_DDL = (
+    "CREATE TABLE IF NOT EXISTS bank_subscriptions ("
+    "id TEXT PRIMARY KEY, first_order_id TEXT NOT NULL UNIQUE, tenant_id TEXT, email TEXT, "
+    "tier TEXT NOT NULL, billing_interval TEXT NOT NULL, client_id TEXT NOT NULL, binding_id TEXT NOT NULL, "
+    f"period_end {_REAL} NOT NULL, status TEXT NOT NULL, failures INTEGER NOT NULL DEFAULT 0, "
+    f"next_attempt {_REAL} NOT NULL, created_at {_REAL} NOT NULL)"
+)
 _UPSERT_LEAD_SQL = (
     "INSERT INTO leads (id, tenant_id, domain, combined_score, data) VALUES (?, ?, ?, ?, ?) "
     "ON CONFLICT (id) DO UPDATE SET tenant_id = EXCLUDED.tenant_id, domain = EXCLUDED.domain, "
@@ -138,6 +149,7 @@ def _connect():
         "CREATE UNIQUE INDEX IF NOT EXISTS idx_tenants_email ON tenants (email) WHERE email IS NOT NULL"
     )
     conn.execute(_PASSWORD_RESETS_TABLE_DDL)
+    conn.execute(_BANK_SUBSCRIPTIONS_TABLE_DDL)
     conn.execute(
         "CREATE TABLE IF NOT EXISTS app_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)"
     )
@@ -454,6 +466,80 @@ def end_tenant_subscription(subscription_id: str, access_until: float | None = N
                 "UPDATE tenants SET subscription_id = NULL, plan_expires_at = ? WHERE subscription_id = ?",
                 (access_until, subscription_id),
             )
+
+
+_BANK_SUB_COLUMNS = (
+    "id", "first_order_id", "tenant_id", "email", "tier", "billing_interval", "client_id",
+    "binding_id", "period_end", "status", "failures", "next_attempt", "created_at",
+)
+
+
+def _bank_sub(row) -> dict | None:
+    return dict(zip(_BANK_SUB_COLUMNS, row)) if row else None
+
+
+def create_bank_subscription(
+    *, first_order_id: str, tenant_id: str | None, email: str | None, tier: str, interval: str,
+    client_id: str, binding_id: str, period_end: float,
+) -> dict:
+    """Records a card the bank saved for renewal; once per first order (a
+    reload of the return page gets the same subscription back)."""
+    sub_id = f"bank-sub:{secrets.token_urlsafe(18)}"
+    now = time.time()
+    with _lock, _conn:
+        row = _conn.execute(
+            f"SELECT {', '.join(_BANK_SUB_COLUMNS)} FROM bank_subscriptions WHERE first_order_id = ?",
+            (first_order_id,),
+        ).fetchone()
+        if row:
+            return _bank_sub(row)
+        _conn.execute(
+            f"INSERT INTO bank_subscriptions ({', '.join(_BANK_SUB_COLUMNS)}) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (sub_id, first_order_id, tenant_id, email, tier, interval, client_id, binding_id,
+             period_end, "active", 0, period_end, now),
+        )
+    return get_bank_subscription(sub_id)
+
+
+def get_bank_subscription(sub_id: str) -> dict | None:
+    with _lock:
+        row = _conn.execute(
+            f"SELECT {', '.join(_BANK_SUB_COLUMNS)} FROM bank_subscriptions WHERE id = ?", (sub_id,)
+        ).fetchone()
+    return _bank_sub(row)
+
+
+def due_bank_subscriptions(now: float) -> list[dict]:
+    """Active (or cancelled-but-not-yet-ended) subscriptions whose time has come."""
+    with _lock:
+        rows = _conn.execute(
+            f"SELECT {', '.join(_BANK_SUB_COLUMNS)} FROM bank_subscriptions "
+            "WHERE status IN ('active', 'cancelled') AND next_attempt <= ?",
+            (now,),
+        ).fetchall()
+    return [_bank_sub(row) for row in rows]
+
+
+def claim_bank_subscription(sub_id: str, now: float, hold_until: float) -> bool:
+    """Atomically takes a due subscription for one renewal attempt, so two
+    workers never charge the same card twice."""
+    with _lock, _conn:
+        cur = _conn.execute(
+            "UPDATE bank_subscriptions SET next_attempt = ? WHERE id = ? AND next_attempt <= ?",
+            (hold_until, sub_id, now),
+        )
+    return cur.rowcount == 1
+
+
+def update_bank_subscription(sub_id: str, **fields) -> None:
+    allowed = {"period_end", "status", "failures", "next_attempt"}
+    assert fields and set(fields) <= allowed, fields
+    with _lock, _conn:
+        _conn.execute(
+            f"UPDATE bank_subscriptions SET {', '.join(f'{k} = ?' for k in fields)} WHERE id = ?",
+            (*fields.values(), sub_id),
+        )
 
 
 def _reset_for_tests(path: str) -> None:
