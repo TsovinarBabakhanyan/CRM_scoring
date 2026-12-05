@@ -12,7 +12,7 @@ vi.mock("../api", async (importActual) => {
     fetchLicenseStatus: vi.fn(),
     fetchBillingConfig: vi.fn(),
     startCheckout: vi.fn(),
-    startPayPalCheckout: vi.fn(),
+    startBankCardCheckout: vi.fn(),
     startFreeTrial: vi.fn(),
     cancelWorkspaceSubscription: vi.fn(),
   };
@@ -273,39 +273,42 @@ describe("LicenseBanner in the native apps", () => {
   });
 });
 
-describe("LicenseBanner with PayPal", () => {
+// The bank (Inecobank / ACBA on ArCa) card button.
+const BANK_CARD = "Pay by card";
+
+describe("LicenseBanner with bank card payment", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
   });
   afterEach(() => vi.restoreAllMocks());
 
-  it("offers PayPal next to card checkout and sends the buyer to PayPal", async () => {
+  it("offers the bank card page next to card checkout and sends the buyer there", async () => {
     vi.mocked(api.fetchLicenseStatus).mockResolvedValue(trial);
-    vi.mocked(api.fetchBillingConfig).mockResolvedValue({ ...configured, paypal_available: true });
-    vi.mocked(api.startPayPalCheckout).mockResolvedValue({ url: "https://www.paypal.com/webapps/billing/subscriptions?ba_token=BA-1", subscription_id: "I-ABC123" });
+    vi.mocked(api.fetchBillingConfig).mockResolvedValue({ ...configured, bank_card_available: true });
+    vi.mocked(api.startBankCardCheckout).mockResolvedValue({ url: "https://ipay.arca.am/payment/merchants/x/payment_en.html?mdOrder=ord-1" });
     const assign = vi.fn();
     vi.spyOn(window, "location", "get").mockReturnValue({ ...window.location, assign });
 
     render(<LicenseBanner />);
     await userEvent.click(await screen.findByRole("button", { name: /pro — \$20\/mo/i }));
     expect(screen.getByRole("button", { name: /continue to secure checkout/i })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Pay with PayPal" }));
+    await userEvent.click(screen.getByRole("button", { name: BANK_CARD }));
 
-    expect(api.startPayPalCheckout).toHaveBeenCalledWith("pro", "monthly");
-    await waitFor(() => expect(assign).toHaveBeenCalledWith("https://www.paypal.com/webapps/billing/subscriptions?ba_token=BA-1"));
+    expect(api.startBankCardCheckout).toHaveBeenCalledWith("pro", "monthly");
+    await waitFor(() => expect(assign).toHaveBeenCalledWith("https://ipay.arca.am/payment/merchants/x/payment_en.html?mdOrder=ord-1"));
   });
 
-  it("offers PayPal alone when card checkout isn't set up", async () => {
+  it("offers the bank card alone when card checkout isn't set up, with no PayPal", async () => {
     vi.mocked(api.fetchLicenseStatus).mockResolvedValue(trial);
-    vi.mocked(api.fetchBillingConfig).mockResolvedValue({ checkout_available: false, paypal_available: true, environment: "test" });
+    vi.mocked(api.fetchBillingConfig).mockResolvedValue({ checkout_available: false, bank_card_available: true, environment: "test" });
 
     render(<LicenseBanner />);
     await userEvent.click(await screen.findByRole("button", { name: /pro — \$20\/mo/i }));
 
-    expect(screen.getByRole("button", { name: "Pay with PayPal" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: BANK_CARD })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /continue to secure checkout/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(/paypal/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/isn't configured/i)).not.toBeInTheDocument();
-    expect(screen.queryByText(/test mode/i)).not.toBeInTheDocument();
   });
 });

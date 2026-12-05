@@ -6,7 +6,7 @@ import * as api from "../api";
 
 vi.mock("../api", async (importActual) => {
   const actual = await importActual<typeof api>();
-  return { ...actual, confirmCheckout: vi.fn(), confirmPayPal: vi.fn(), confirmBankCard: vi.fn(), confirmPayPalOrder: vi.fn() };
+  return { ...actual, confirmCheckout: vi.fn(), confirmBankCard: vi.fn() };
 });
 
 describe("CheckoutReturn", () => {
@@ -61,25 +61,6 @@ describe("CheckoutReturn", () => {
   });
 });
 
-describe("CheckoutReturn after PayPal", () => {
-  afterEach(() => window.history.replaceState(null, "", "/"));
-
-  it("confirms the PayPal subscription it came back with and tidies the URL", async () => {
-    window.history.replaceState(null, "", "/?paypal=1&subscription_id=I-ABC123&ba_token=BA-1&token=T-1");
-    vi.mocked(api.confirmPayPal).mockResolvedValue({
-      status: "ok", email: "jo@example.com", tier: "pro", plan: "monthly", license_key: "LK", workspace_upgraded: true,
-    });
-    const onDone = vi.fn();
-
-    render(<CheckoutReturn onDone={onDone} />);
-
-    expect(await screen.findByText(/this workspace is now on Pro/i)).toBeInTheDocument();
-    expect(api.confirmPayPal).toHaveBeenCalledWith("I-ABC123");
-    await userEvent.click(screen.getByRole("button", { name: "Continue" }));
-    expect(window.location.search).toBe("");
-  });
-});
-
 describe("CheckoutReturn after a bank card payment", () => {
   afterEach(() => window.history.replaceState(null, "", "/"));
 
@@ -94,27 +75,7 @@ describe("CheckoutReturn after a bank card payment", () => {
 
     expect(await screen.findByText(/this workspace is now on Pro/i)).toBeInTheDocument();
     expect(api.confirmBankCard).toHaveBeenCalledWith("ord-123");
-    expect(api.confirmPayPal).not.toHaveBeenCalled();
-    await userEvent.click(screen.getByRole("button", { name: "Continue" }));
-    expect(window.location.search).toBe("");
-  });
-});
-
-describe("CheckoutReturn after a single PayPal payment", () => {
-  afterEach(() => window.history.replaceState(null, "", "/"));
-
-  it("captures the PayPal order it came back with and tidies the URL", async () => {
-    vi.clearAllMocks();
-    window.history.replaceState(null, "", "/?paypal_order=1&token=5O190127TN364715T&PayerID=P1");
-    vi.mocked(api.confirmPayPalOrder).mockResolvedValue({
-      status: "ok", email: "jo@example.com", tier: "pro", plan: "monthly", license_key: "LK", workspace_upgraded: true,
-    });
-
-    render(<CheckoutReturn onDone={vi.fn()} />);
-
-    expect(await screen.findByText(/this workspace is now on Pro/i)).toBeInTheDocument();
-    expect(api.confirmPayPalOrder).toHaveBeenCalledWith("5O190127TN364715T");
-    expect(api.confirmPayPal).not.toHaveBeenCalled();
+    expect(api.confirmCheckout).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole("button", { name: "Continue" }));
     expect(window.location.search).toBe("");
   });

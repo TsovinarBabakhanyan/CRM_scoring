@@ -6,7 +6,7 @@ and password, a test one first and a live one once the site is approved,
 and the money lands in the merchant's account at that bank. It converts
 to AMD if the account is in drams.
 
-Unlike Stripe and PayPal, these are one-off payments: each order buys one
+Unlike Stripe, these are one-off payments: each order buys one
 month or one year of a plan. Nothing renews by itself, so there is
 nothing to cancel. The buyer pays again for the next period. The plan,
 interval and workspace travel with the order in its jsonParams, and the
