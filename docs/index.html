@@ -237,23 +237,7 @@
   }
   .checkout .key { display: block; word-break: break-all; font-family: "IBM Plex Mono", monospace; font-size: 0.75rem; background: var(--accent-bg); color: var(--text-h); padding: 8px 10px; border-radius: 6px; margin: 8px 0; }
   .checkout .error { color: var(--hot); font-size: 0.85rem; }
-  .checkout .paypal-alt { margin-top: 6px; }
-  .checkout #paypal-card .fine { margin: 0 0 10px; }
-  .checkout .renew { display: flex; align-items: center; gap: 8px; margin: 12px 0 2px; font-weight: 600; cursor: pointer; }
-  .checkout .renew input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
-  .checkout #renew-note { margin: 0 0 14px; }
-  .checkout #paypal-card:not([hidden]) ~ #bank-checkout:not([hidden]),
-  .checkout #paypal-card:not([hidden]) ~ #card-checkout:not([hidden]),
-  .checkout #paypal-card:not([hidden]) ~ .paypal-alt,
-  .checkout #bank-checkout:not([hidden]) ~ #card-checkout:not([hidden]),
-  .checkout #bank-checkout:not([hidden]) ~ .paypal-alt { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border); }
-  .checkout #card-checkout:not([hidden]) ~ .paypal-alt { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border); }
-  .checkout .paypal-alt .fine { margin: 0 0 10px; }
-  .checkout .paypal-api {
-    width: 100%; padding: 12px 22px; border: 0; border-radius: 4px; font: inherit; font-weight: 700;
-    background: #ffc439; color: #003087; cursor: pointer;
-  }
-  .checkout .paypal-api:disabled { opacity: 0.6; cursor: not-allowed; }
+  .checkout #bank-checkout:not([hidden]) ~ #card-checkout:not([hidden]) { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border); }
   .checkout button:disabled { opacity: 0.55; cursor: not-allowed; transform: none; box-shadow: none; }
 
   footer { padding: 36px 0 48px; border-top: 1px solid var(--border); text-align: center; color: var(--text-muted); font-size: 0.85rem; }
@@ -411,19 +395,6 @@
           <h3 id="checkout-title">Subscribe</h3>
           <button type="button" class="link-btn" id="checkout-cancel" onclick="closeCheckout()" data-i18n="common.cancel">Cancel</button>
         </div>
-        <!-- PayPal (and its card button) can renew automatically or be a single
-             payment for one period -- the buyer picks. -->
-        <div id="renew-choice" hidden>
-          <label class="renew"><input type="checkbox" id="auto-renew" checked onchange="renewChanged()" /> <span data-i18n="renew.label">Renew automatically</span></label>
-          <p class="fine" id="renew-note">Renews every period; cancel any time.</p>
-        </div>
-        <!-- PayPal's "Debit or Credit Card" button: the buyer types their card in
-             here, no PayPal account needed, and the money goes to the PayPal
-             account. Shown only where PayPal says card payment is available. -->
-        <div id="paypal-card" hidden>
-          <p class="fine" data-i18n="paypalCard.fine">Pay by debit or credit card — no PayPal account needed. Your license key is shown right after.</p>
-          <div id="paypal-card-button"></div>
-        </div>
         <!-- Card payment through the bank (any Visa, Mastercard or ArCa card) appears once the server says it's switched on. -->
         <div id="bank-checkout" hidden>
           <p class="fine" data-i18n="bank.fine">Pay by card — Visa, Mastercard or ArCa, from any bank. One payment for the period you picked; it doesn't renew by itself. Your license key is shown and emailed right after.</p>
@@ -438,10 +409,6 @@
           <button type="button" id="checkout-pay" class="btn btn-primary" style="width:100%; font: inherit;" onclick="pay()" data-i18n="checkout.continue">Continue to secure checkout</button>
         </div>
         <p id="checkout-form-error" class="error" hidden></p>
-        <div class="paypal-alt" id="paypal-alt" hidden>
-          <p class="fine" id="paypal-intro">Pay with PayPal. Your license key is shown right after.</p>
-          <button type="button" id="paypal-api" class="paypal-api" onclick="payWithPayPal()" data-i18n="paypal.api">Pay with PayPal</button>
-        </div>
       </div>
     </div>
   </section>
@@ -486,22 +453,11 @@
     // the same language.
     var I18N = {
       en: {
-        "paypal.api": "Pay with PayPal",
-        "paypalCard.fine": "Pay by debit or credit card — no PayPal account needed. Your license key is shown right after.",
-        "paypalCard.error": "The card payment didn't go through. Check the card details and try again, or pay with PayPal.",
         "bank.fine": "Pay by card — Visa, Mastercard or ArCa, from any bank. One payment for the period you picked; it doesn't renew by itself. Your license key is shown and emailed right after.",
         "bank.email": "Email for your license key",
         "bank.pay": "Pay by card",
         "bank.opening": "Opening the secure card page…",
         "bank.failed": "The card payment didn't go through, so nothing was charged. You can try again or pick another way to pay.",
-        "paypal.opening": "Opening PayPal…",
-        "paypal.introApi": "Pay with PayPal. Your license key is shown right after.",
-        "paypal.introApiOr": "Or pay with PayPal. Your license key is shown right after.",
-        "renew.label": "Renew automatically",
-        "renew.on": "Renews every {period}; cancel any time.",
-        "renew.off": "One payment for one {period}; it won't renew. Pay again when you want to continue.",
-        "renew.month": "month",
-        "renew.year": "year",
         "meta.title": "CRM Scoring — AI Lead Scoring, Self-Hosted",
         "meta.description": "Hybrid rule + LLM lead scoring you self-host. Your CRM data never leaves your infrastructure.",
         "nav.language": "Language",
@@ -566,22 +522,11 @@
         "footer.guardrails": "AI Guardrails"
       },
       ru: {
-        "paypal.api": "Оплатить через PayPal",
-        "paypalCard.fine": "Оплата дебетовой или кредитной картой — аккаунт PayPal не нужен. Ключ лицензии показывается сразу после оплаты.",
-        "paypalCard.error": "Оплата картой не прошла. Проверьте данные карты и попробуйте ещё раз или оплатите через PayPal.",
         "bank.fine": "Оплата картой — Visa, Mastercard или ArCa любого банка. Один платёж за выбранный период, без автоматического продления. Ключ лицензии показывается и приходит на почту сразу после оплаты.",
         "bank.email": "Почта для ключа лицензии",
         "bank.pay": "Оплатить картой",
         "bank.opening": "Открываем защищённую страницу оплаты…",
         "bank.failed": "Оплата картой не прошла, деньги не списаны. Попробуйте ещё раз или выберите другой способ оплаты.",
-        "paypal.opening": "Открываем PayPal…",
-        "paypal.introApi": "Оплатите через PayPal. Ключ лицензии показывается сразу после оплаты.",
-        "paypal.introApiOr": "Или оплатите через PayPal. Ключ лицензии показывается сразу после оплаты.",
-        "renew.label": "Продлевать автоматически",
-        "renew.on": "Продлевается каждый {period}; отменить можно в любой момент.",
-        "renew.off": "Один платёж за один {period}, без продления. Оплатите снова, когда захотите продолжить.",
-        "renew.month": "месяц",
-        "renew.year": "год",
         "meta.title": "CRM Scoring — оценка лидов с ИИ на вашем сервере",
         "meta.description": "Гибридная оценка лидов по правилам и с помощью LLM, которую вы размещаете у себя. Данные CRM не покидают вашу инфраструктуру.",
         "nav.language": "Язык",
@@ -646,22 +591,11 @@
         "footer.guardrails": "Принципы ИИ"
       },
       hy: {
-        "paypal.api": "Վճարել PayPal-ով",
-        "paypalCard.fine": "Վճարեք դեբետային կամ կրեդիտ քարտով՝ առանց PayPal հաշվի։ Լիցենզիայի բանալին ցույց է տրվում անմիջապես վճարումից հետո։",
-        "paypalCard.error": "Քարտով վճարումը չանցավ։ Ստուգեք քարտի տվյալները և փորձեք կրկին կամ վճարեք PayPal-ով։",
         "bank.fine": "Վճարեք քարտով՝ Visa, Mastercard կամ ArCa, ցանկացած բանկի։ Մեկ վճարում ընտրված ժամանակահատվածի համար, առանց ավտոմատ երկարաձգման։ Լիցենզիայի բանալին ցույց է տրվում և ուղարկվում էլ. փոստով անմիջապես վճարումից հետո։",
         "bank.email": "Էլ. հասցե լիցենզիայի բանալու համար",
         "bank.pay": "Վճարել քարտով",
         "bank.opening": "Բացվում է անվտանգ վճարման էջը…",
         "bank.failed": "Քարտով վճարումը չանցավ, գումար չի գանձվել։ Փորձեք կրկին կամ ընտրեք վճարման այլ եղանակ։",
-        "paypal.opening": "Բացվում է PayPal-ը…",
-        "paypal.introApi": "Վճարեք PayPal-ով։ Լիցենզիայի բանալին ցույց է տրվում անմիջապես վճարումից հետո։",
-        "paypal.introApiOr": "Կամ վճարեք PayPal-ով։ Լիցենզիայի բանալին ցույց է տրվում անմիջապես վճարումից հետո։",
-        "renew.label": "Երկարաձգել ավտոմատ",
-        "renew.on": "Երկարաձգվում է յուրաքանչյուր {period}․ կարող եք չեղարկել ցանկացած պահի։",
-        "renew.off": "Մեկ վճարում մեկ {period}ի համար՝ առանց երկարաձգման։ Վճարեք կրկին, երբ ցանկանաք շարունակել։",
-        "renew.month": "ամիս",
-        "renew.year": "տարի",
         "meta.title": "CRM Scoring — լիդերի գնահատում AI-ով ձեր սերվերում",
         "meta.description": "Լիդերի հիբրիդային գնահատում՝ կանոններով և LLM-ով, որը տեղադրում եք ձեր սերվերում։ CRM-ի տվյալները երբեք դուրս չեն գալիս ձեր ենթակառուցվածքից։",
         "nav.language": "Լեզու",
@@ -846,125 +780,21 @@
       $("checkout-pay").textContent = t("checkout.continue");
       formError("");
       $("checkout").scrollIntoView({ behavior: "smooth", block: "center" });
-      // Every plan, monthly and yearly, is a PayPal subscription: it renews
-      // automatically, can be cancelled any time, and the license key is
-      // shown right after payment. Card checkout appears next to it once the
-      // server says it's switched on.
+      // Card payment through the bank (Inecobank / ACBA on ArCa) and card
+      // checkout appear once the server says they're switched on.
       var plan = checkoutPlan;
       $("card-checkout").hidden = true;
       $("bank-checkout").hidden = true;
-      $("paypal-card").hidden = true;
-      $("renew-choice").hidden = true;
-      updateRenewNote();
       $("bank-pay").disabled = false;
       $("bank-pay").textContent = t("bank.pay");
-      $("paypal-alt").hidden = false;
-      $("paypal-api").disabled = false;
-      $("paypal-api").textContent = t("paypal.api");
-      $("paypal-intro").textContent = t("paypal.introApi");
       api("/billing/config").then(function (config) {
         if (checkoutPlan !== plan) return;
         var cardToo = !!config.checkout_available;
         var bankToo = !!config.bank_card_available;
         $("bank-checkout").hidden = !bankToo;
         $("card-checkout").hidden = !cardToo;
-        $("paypal-alt").hidden = !config.paypal_available;
-        $("paypal-intro").textContent = t(cardToo || bankToo ? "paypal.introApiOr" : "paypal.introApi");
-        $("renew-choice").hidden = !config.paypal_available;
-        paypalConfig = config;
-        if (config.paypal_client_id) showPayPalCard(config, plan);
-        if (!config.paypal_available && !cardToo && !bankToo) formError(t("checkout.unavailable"));
+        if (!cardToo && !bankToo) formError(t("checkout.unavailable"));
       }, function () {});
-    }
-    // PayPal's script loads once, the first time someone opens a checkout.
-    // A subscription and a one-off payment need PayPal's script loaded
-    // differently, so each gets its own copy under its own name.
-    var paypalSdk = {};
-    var paypalConfig = null;
-    function autoRenew() { return $("auto-renew").checked; }
-    function updateRenewNote() {
-      var period = t(checkoutPlan && checkoutPlan.interval === "annual" ? "renew.year" : "renew.month");
-      $("renew-note").textContent = t(autoRenew() ? "renew.on" : "renew.off", { period: period });
-    }
-    function renewChanged() {
-      updateRenewNote();
-      formError("");
-      if (paypalConfig && paypalConfig.paypal_client_id && checkoutPlan) showPayPalCard(paypalConfig, checkoutPlan);
-    }
-    function loadPayPalSdk(config, renew) {
-      var name = renew ? "paypalRenew" : "paypalOnce";
-      if (!paypalSdk[name]) {
-        paypalSdk[name] = new Promise(function (resolve, reject) {
-          var script = document.createElement("script");
-          var locale = { ru: "ru_RU", en: "en_US" }[lang];
-          script.src = "https://www.paypal.com/sdk/js?client-id=" + encodeURIComponent(config.paypal_client_id) +
-            (renew ? "&vault=true&intent=subscription" : "&intent=capture") +
-            "&components=buttons&currency=" + encodeURIComponent(config.currency || "USD") +
-            (locale ? "&locale=" + locale : "");
-          script.setAttribute("data-namespace", name);
-          script.onload = function () { resolve(window[name]); };
-          script.onerror = function () { delete paypalSdk[name]; reject(new Error("PayPal didn't load")); };
-          document.head.appendChild(script);
-        });
-      }
-      return paypalSdk[name];
-    }
-    function showPayPalCard(config, plan) {
-      var renew = autoRenew();
-      $("paypal-card").hidden = true;
-      $("paypal-card-button").innerHTML = "";
-      loadPayPalSdk(config, renew).then(function (paypal) {
-        if (checkoutPlan !== plan || autoRenew() !== renew || !paypal || !paypal.Buttons) return;
-        $("paypal-card-button").innerHTML = "";
-        // Our server starts the subscription or the one-off order (same plan
-        // and price as the PayPal button), so PayPal only collects the card.
-        function start(path) {
-          formError("");
-          return api(path, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ tier: plan.tier, interval: plan.interval, source: "site" })
-          });
-        }
-        var options = { fundingSource: paypal.FUNDING.CARD, onError: function () { formError(t("paypalCard.error")); } };
-        if (renew) {
-          options.createSubscription = function () {
-            return start("/billing/paypal/checkout").then(function (result) { return result.subscription_id; });
-          };
-          options.onApprove = function (data) {
-            window.location.href = "thank-you.html?paypal=1&subscription_id=" + encodeURIComponent(data.subscriptionID);
-          };
-        } else {
-          options.createOrder = function () {
-            return start("/billing/paypal/order").then(function (result) { return result.order_id; });
-          };
-          options.onApprove = function (data) {
-            window.location.href = "thank-you.html?paypal_order=1&token=" + encodeURIComponent(data.orderID);
-          };
-        }
-        var button = paypal.Buttons(options);
-        if (!button.isEligible()) return;
-        $("paypal-card").hidden = false;
-        $("paypal-intro").textContent = t("paypal.introApiOr");
-        button.render("#paypal-card-button");
-      }, function () {});
-    }
-    function payWithPayPal() {
-      if (!checkoutPlan) return;
-      formError("");
-      $("paypal-api").disabled = true;
-      $("paypal-api").textContent = t("paypal.opening");
-      api(autoRenew() ? "/billing/paypal/checkout" : "/billing/paypal/order", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ tier: checkoutPlan.tier, interval: checkoutPlan.interval, source: "site" })
-      }).then(function (result) {
-        window.location.href = result.url;
-      }, function (err) {
-        $("paypal-api").disabled = false;
-        $("paypal-api").textContent = t("paypal.api");
-        formError(err.message);
-      });
     }
     function payByBankCard() {
       if (!checkoutPlan) return;
@@ -1013,8 +843,6 @@
       $("checkout-cancel").hidden = false;
       $("bank-checkout").hidden = true;
       $("card-checkout").hidden = true;
-      $("paypal-alt").hidden = true;
-      $("renew-choice").hidden = true;
       formError(t("bank.failed"));
     }
   </script>

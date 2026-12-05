@@ -290,6 +290,18 @@ def test_cancel_of_a_subscription_stripe_no_longer_has(stripe_stub):
     assert billing.cancel_subscription("sub_gone") is None
 
 
+def test_cancel_of_a_legacy_paypal_subscription_skips_stripe(stripe_stub):
+    # PayPal was removed; its old subscriptions are cancelled in PayPal itself.
+    assert billing.cancel_subscription("I-ABC123", immediately=True) is None
+    assert stripe_stub.cancelled == []
+
+
+def test_billing_config_no_longer_offers_paypal(client):
+    config = client.get("/api/billing/config").json()
+    assert "paypal_available" not in config
+    assert "paypal_client_id" not in config
+
+
 def test_cancel_raises_if_stripe_is_down(stripe_stub, monkeypatch):
     def down(sub_id, at_period_end=True):
         raise BillingError(500, "boom")

@@ -39,14 +39,12 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
             response.headers["Strict-Transport-Security"] = "max-age=63072000; includeSubDomains"
         response.headers["Content-Security-Policy"] = (
             "default-src 'self'; "
-            # Stripe, PayPal and the bank take payment on their own pages
-            # (full-page redirects). The one exception is PayPal's "Debit or
-            # Credit Card" button, whose script and card form come from PayPal.
-            "script-src 'self' https://*.paypal.com; "
+            # Stripe and the bank take payment on their own pages (full-page
+            # redirects), so nothing third-party loads here.
+            "script-src 'self'; "
             "style-src 'self' 'unsafe-inline'; "
-            "img-src 'self' data: https://*.paypal.com https://*.paypalobjects.com; "
-            "connect-src 'self' https://*.paypal.com; "
-            "frame-src https://*.paypal.com; "
+            "img-src 'self' data:; "
+            "connect-src 'self'; "
             "object-src 'none'; "
             "base-uri 'self'"
         )
