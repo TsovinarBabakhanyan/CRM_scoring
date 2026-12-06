@@ -80,3 +80,21 @@ describe("CheckoutReturn after a bank card payment", () => {
     expect(window.location.search).toBe("");
   });
 });
+
+describe("CheckoutReturn after a renewing bank card payment", () => {
+  afterEach(() => window.history.replaceState(null, "", "/"));
+
+  it("shows the private cancel link", async () => {
+    vi.clearAllMocks();
+    window.history.replaceState(null, "", "/?bank=1&orderId=ord-9");
+    vi.mocked(api.confirmBankCard).mockResolvedValue({
+      status: "ok", email: "jo@example.com", tier: "pro", plan: "monthly", license_key: "LK",
+      workspace_upgraded: false, renews: true, subscription_id: "bank-sub:abc",
+    });
+
+    render(<CheckoutReturn onDone={vi.fn()} />);
+
+    const link = await screen.findByRole("link", { name: "Cancel automatic renewal" });
+    expect(link).toHaveAttribute("href", "https://www.crmscoring.com/cancel.html?id=bank-sub%3Aabc");
+  });
+});

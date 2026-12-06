@@ -75,6 +75,9 @@ export type SubscriptionActivation =
       license_key: string;
       // Hosted deployment: the buyer's own workspace was upgraded in place.
       workspace_upgraded?: boolean;
+      // Bank card with automatic renewal: its id is the private cancel link.
+      renews?: boolean;
+      subscription_id?: string;
     }
   | { status: "duplicate"; workspace_upgraded?: boolean };
 

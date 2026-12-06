@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Admin — CRM Scoring</title>
+<meta name="robots" content="noindex" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,440;0,9..144,600;0,9..144,680;1,9..144,500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet" />
+<style>
+  /* Same "Ledger" tokens as every other page in docs/ -- kept in sync so the
+     post-checkout landing page still reads as the same site. */
+  :root {
+    --text-h: #211b12; --text: #6b6152; --text-muted: #8a7e6d;
+    --bg: #f6f1e6; --bg-alt: #fffcf5; --border: #e6dbc3;
+    --accent: #b3401f; --accent-dark: #8f3018; --accent-bg: rgba(179, 64, 31, 0.1);
+    --hot: #c53a2c; --hot-bg: rgba(197, 58, 44, 0.1);
+    --warm: #a8710f; --cold: #5b6472;
+    --dot: rgba(33, 27, 18, 0.07);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --text-h: #f4ead9; --text: #b6a993; --text-muted: #8d8069;
+      --bg: #18130c; --bg-alt: #211a11; --border: #382d1e;
+      --accent: #e37a4c; --accent-dark: #ef9264; --accent-bg: rgba(227, 122, 76, 0.16);
+      --hot: #ea6a53; --hot-bg: rgba(234, 106, 83, 0.18);
+      --warm: #dba43b; --cold: #8b93a3;
+      --dot: rgba(244, 234, 217, 0.06);
+    }
+  }
+  :root[data-theme="dark"] {
+    --text-h: #f4ead9; --text: #b6a993; --text-muted: #8d8069;
+    --bg: #18130c; --bg-alt: #211a11; --border: #382d1e;
+    --accent: #e37a4c; --accent-dark: #ef9264; --accent-bg: rgba(227, 122, 76, 0.16);
+    --hot: #ea6a53; --hot-bg: rgba(234, 106, 83, 0.18);
+    --warm: #dba43b; --cold: #8b93a3;
+    --dot: rgba(244, 234, 217, 0.06);
+  }
+  :root[data-theme="light"] {
+    --text-h: #211b12; --text: #6b6152; --text-muted: #8a7e6d;
+    --bg: #f6f1e6; --bg-alt: #fffcf5; --border: #e6dbc3;
+    --accent: #b3401f; --accent-dark: #8f3018; --accent-bg: rgba(179, 64, 31, 0.1);
+    --hot: #c53a2c; --hot-bg: rgba(197, 58, 44, 0.1);
+    --warm: #a8710f; --cold: #5b6472;
+    --dot: rgba(33, 27, 18, 0.07);
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: "IBM Plex Sans", system-ui, sans-serif;
+    background-color: var(--bg);
+    background-image: radial-gradient(var(--dot) 1.4px, transparent 1.4px);
+    background-size: 26px 26px;
+    color: var(--text); line-height: 1.55;
+  }
+  h1, .logo-word { font-family: "Fraunces", ui-serif, Georgia, serif; color: var(--text-h); }
+  .wrap { max-width: 960px; margin: 0 auto; padding: 0 24px; }
+  header.nav { display: flex; align-items: center; justify-content: space-between; padding: 22px 0; }
+  .logo { display: flex; align-items: center; gap: 8px; text-decoration: none; }
+  .logo-dots { display: flex; gap: 3px; }
+  .logo-dots span { width: 7px; height: 7px; border-radius: 999px; display: block; }
+  .logo-dots span:nth-child(1) { background: var(--hot); }
+  .logo-dots span:nth-child(2) { background: var(--warm); }
+  .logo-dots span:nth-child(3) { background: var(--cold); }
+  .logo-word { font-weight: 600; font-size: 1.2rem; letter-spacing: -0.01em; }
+  .logo-word em { font-style: normal; color: var(--accent); }
+
+  @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+  .rise { opacity: 0; animation: rise 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+  @media (prefers-reduced-motion: reduce) { .rise { opacity: 1; animation: none; } }
+
+  main.center { min-height: calc(100vh - 140px); display: flex; align-items: center; justify-content: center; padding: 24px; }
+  .card {
+    width: 100%; max-width: 440px; text-align: center;
+    border: 1px solid var(--border); border-radius: 10px;
+    background: var(--bg-alt); box-shadow: 0 14px 34px -14px rgba(33, 20, 10, 0.18);
+    padding: 34px 32px;
+  }
+  .check {
+    width: 52px; height: 52px; border-radius: 999px; background: var(--accent-bg);
+    display: flex; align-items: center; justify-content: center; margin: 0 auto 18px;
+  }
+  .check svg { width: 26px; height: 26px; }
+  .card h1 { font-size: 1.5rem; font-weight: 600; margin: 0 0 12px; }
+  .card p { color: var(--text-muted); font-size: 0.92rem; margin: 0 0 14px; }
+  .card code {
+    font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 0.82rem;
+    background: var(--bg); border: 1px solid var(--border); border-radius: 4px; padding: 1px 6px;
+  }
+  .card code.license-key { display: block; word-break: break-all; padding: 8px 10px; margin: 0 0 14px; background: var(--accent-bg); color: var(--text-h); }
+  .card code.license-key[hidden] { display: none; }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 22px; }
+  .btn {
+    display: inline-block; padding: 11px 20px; border-radius: 4px; font-weight: 600;
+    text-decoration: none; font-size: 0.9rem; border: 1px solid transparent;
+    font-family: inherit; transition: transform 0.15s ease, box-shadow 0.15s ease;
+  }
+  .btn-primary { background: var(--accent); color: #fff8ef; }
+  .btn-primary:hover { background: var(--accent-dark); transform: translateY(-1px); box-shadow: 0 6px 16px -6px var(--accent); }
+  .btn-secondary { background: transparent; color: var(--text-h); border-color: var(--border); }
+  .btn-secondary:hover { border-color: var(--accent); }
+  footer { padding: 32px 0 40px; text-align: center; color: var(--text-muted); font-size: 0.85rem; }
+  footer a { color: var(--text-muted); }
+
+  .admin { max-width: 1000px; text-align: left; }
+  .admin input[type=password] { font: inherit; padding: 9px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--text-h); width: 100%; box-sizing: border-box; margin: 6px 0 12px; }
+  .admin table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+  .admin th, .admin td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  .admin td .btn { padding: 6px 12px; font-size: 0.82rem; margin: 0 4px 4px 0; }
+  .ref { font-family: "IBM Plex Mono", monospace; font-weight: 600; }
+  .key { display: block; word-break: break-all; font-family: "IBM Plex Mono", monospace; font-size: 0.72rem; background: var(--accent-bg); color: var(--text-h); padding: 6px 8px; border-radius: 6px; margin-top: 6px; }
+  .muted { color: var(--text-muted); }
+  .error { color: var(--hot); }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="nav">
+      <a class="logo" href="index.html">
+        <span class="logo-dots"><span></span><span></span><span></span></span>
+        <span class="logo-word">CRM <em>Scoring</em></span>
+      </a>
+      <div data-lang-switch></div>
+    </header>
+  </div>
+
+    <main class="center">
+    <div class="card rise admin">
+      <h1>Bank transfers</h1>
+      <div id="login">
+        <p>Admin password (the <code>ADMIN_TOKEN</code> set on the server):</p>
+        <input type="password" id="token" autocomplete="current-password" />
+        <button type="button" class="btn btn-primary" onclick="signIn()">Open</button>
+      </div>
+      <div id="panel" hidden>
+        <p class="muted">When a transfer reaches your bank account, find its reference (written in the payment details) and press <b>Mark as paid</b>: the buyer's license key is issued and emailed to them.</p>
+        <p><button type="button" class="btn btn-secondary" onclick="load()">Refresh</button>
+           <button type="button" class="btn btn-secondary" onclick="signOut()">Sign out</button></p>
+        <table>
+          <thead><tr><th>Reference</th><th>Date</th><th>Company / email</th><th>Plan</th><th>Amount</th><th>Status</th><th></th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+      <p id="error" class="error" hidden></p>
+    </div>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      &copy; 2026 Tsovinar Babakhanyan (CRM Scoring). <a href="mailto:hello@crmscoring.com">hello@crmscoring.com</a>
+      &nbsp;·&nbsp; <a href="terms.html" data-i18n="footer.terms">Terms</a>
+      &nbsp;·&nbsp; <a href="privacy.html" data-i18n="footer.privacy">Privacy</a>
+      &nbsp;·&nbsp; <a href="refunds.html" data-i18n="footer.refunds">Refunds</a>
+      &nbsp;·&nbsp; <a href="guardrails.html" data-i18n="footer.guardrails">AI Guardrails</a>
+    </div>
+  </footer>
+  <script src="assets/lang.js"></script>
+  <script>
+    var API_BASE = "https://ai-lead-generation-scoring.onrender.com/api";
+    var $ = function (id) { return document.getElementById(id); };
+    var KEY = "crmscoring_admin_token";
+    function token() { try { return sessionStorage.getItem(KEY) || ""; } catch (e) { return ""; } }
+    function showError(msg) { $("error").textContent = msg || ""; $("error").hidden = !msg; }
+    function call(method, path) {
+      return fetch(API_BASE + path, { method: method, headers: { "X-Admin-Token": token() } }).then(function (res) {
+        return res.json().catch(function () { return {}; }).then(function (body) {
+          if (res.status === 401) { signOut(); throw new Error("Wrong admin password."); }
+          if (!res.ok) throw new Error(body.detail || ("Error " + res.status));
+          return body;
+        });
+      });
+    }
+    function signIn() {
+      try { sessionStorage.setItem(KEY, $("token").value.trim()); } catch (e) {}
+      $("token").value = "";
+      load();
+    }
+    function signOut() {
+      try { sessionStorage.removeItem(KEY); } catch (e) {}
+      $("panel").hidden = true; $("login").hidden = false;
+    }
+    function cell(tr, text, cls) { var td = document.createElement("td"); td.textContent = text; if (cls) td.className = cls; tr.appendChild(td); return td; }
+    function button(td, label, primary, onClick) {
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "btn " + (primary ? "btn-primary" : "btn-secondary"); b.textContent = label;
+      b.onclick = function () { b.disabled = true; onClick(b); };
+      td.appendChild(b);
+    }
+    function render(list) {
+      var rows = $("rows"); rows.textContent = "";
+      if (!list.length) { var tr = document.createElement("tr"); cell(tr, "No invoices yet.", "muted").colSpan = 7; rows.appendChild(tr); }
+      list.forEach(function (inv) {
+        var tr = document.createElement("tr");
+        var refTd = cell(tr, inv.reference, "ref");
+        cell(tr, new Date(inv.created_at * 1000).toLocaleDateString());
+        cell(tr, inv.company + "\n" + inv.email).style.whiteSpace = "pre-line";
+        cell(tr, inv.product);
+        cell(tr, inv.amount + " " + inv.currency);
+        cell(tr, inv.status + (inv.paid_at ? " " + new Date(inv.paid_at * 1000).toLocaleDateString() : ""));
+        var actions = cell(tr, "");
+        if (inv.status === "pending") {
+          button(actions, "Mark as paid", true, function (b) {
+            if (!confirm("Has " + inv.amount + " " + inv.currency + " with reference " + inv.reference + " arrived in your account?")) { b.disabled = false; return; }
+            call("POST", "/billing/admin/transfers/" + inv.reference + "/paid").then(function (res) {
+              load().then(function () {
+                var row = document.querySelector('[data-ref="' + inv.reference + '"]');
+                if (row && res.license_key) { var k = document.createElement("span"); k.className = "key"; k.textContent = res.license_key; row.lastChild.appendChild(k); }
+              });
+            }, function (err) { b.disabled = false; showError(err.message); });
+          });
+          button(actions, "Cancel", false, function (b) {
+            if (!confirm("Cancel invoice " + inv.reference + "? It can't be paid afterwards.")) { b.disabled = false; return; }
+            call("POST", "/billing/admin/transfers/" + inv.reference + "/cancel").then(load, function (err) { b.disabled = false; showError(err.message); });
+          });
+        }
+        var link = document.createElement("a"); link.href = "invoice.html?ref=" + inv.reference; link.target = "_blank"; link.textContent = "invoice";
+        actions.appendChild(link);
+        tr.setAttribute("data-ref", inv.reference);
+        rows.appendChild(tr);
+      });
+    }
+    function load() {
+      showError("");
+      if (!token()) { signOut(); return Promise.resolve(); }
+      return call("GET", "/billing/admin/transfers").then(function (body) {
+        $("login").hidden = true; $("panel").hidden = false;
+        render(body.transfers);
+      }, function (err) { showError(err.message); });
+    }
+    $("token").addEventListener("keydown", function (e) { if (e.key === "Enter") signIn(); });
+    load();
+  </script>
+</body>
+</html>

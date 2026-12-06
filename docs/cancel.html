@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title data-i18n="page.title">Cancel automatic renewal — CRM Scoring</title>
+<meta name="description" content="Your CRM Scoring license key is on its way." />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,440;0,9..144,600;0,9..144,680;1,9..144,500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet" />
+<style>
+  /* Same "Ledger" tokens as every other page in docs/ -- kept in sync so the
+     post-checkout landing page still reads as the same site. */
+  :root {
+    --text-h: #211b12; --text: #6b6152; --text-muted: #8a7e6d;
+    --bg: #f6f1e6; --bg-alt: #fffcf5; --border: #e6dbc3;
+    --accent: #b3401f; --accent-dark: #8f3018; --accent-bg: rgba(179, 64, 31, 0.1);
+    --hot: #c53a2c; --hot-bg: rgba(197, 58, 44, 0.1);
+    --warm: #a8710f; --cold: #5b6472;
+    --dot: rgba(33, 27, 18, 0.07);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --text-h: #f4ead9; --text: #b6a993; --text-muted: #8d8069;
+      --bg: #18130c; --bg-alt: #211a11; --border: #382d1e;
+      --accent: #e37a4c; --accent-dark: #ef9264; --accent-bg: rgba(227, 122, 76, 0.16);
+      --hot: #ea6a53; --hot-bg: rgba(234, 106, 83, 0.18);
+      --warm: #dba43b; --cold: #8b93a3;
+      --dot: rgba(244, 234, 217, 0.06);
+    }
+  }
+  :root[data-theme="dark"] {
+    --text-h: #f4ead9; --text: #b6a993; --text-muted: #8d8069;
+    --bg: #18130c; --bg-alt: #211a11; --border: #382d1e;
+    --accent: #e37a4c; --accent-dark: #ef9264; --accent-bg: rgba(227, 122, 76, 0.16);
+    --hot: #ea6a53; --hot-bg: rgba(234, 106, 83, 0.18);
+    --warm: #dba43b; --cold: #8b93a3;
+    --dot: rgba(244, 234, 217, 0.06);
+  }
+  :root[data-theme="light"] {
+    --text-h: #211b12; --text: #6b6152; --text-muted: #8a7e6d;
+    --bg: #f6f1e6; --bg-alt: #fffcf5; --border: #e6dbc3;
+    --accent: #b3401f; --accent-dark: #8f3018; --accent-bg: rgba(179, 64, 31, 0.1);
+    --hot: #c53a2c; --hot-bg: rgba(197, 58, 44, 0.1);
+    --warm: #a8710f; --cold: #5b6472;
+    --dot: rgba(33, 27, 18, 0.07);
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: "IBM Plex Sans", system-ui, sans-serif;
+    background-color: var(--bg);
+    background-image: radial-gradient(var(--dot) 1.4px, transparent 1.4px);
+    background-size: 26px 26px;
+    color: var(--text); line-height: 1.55;
+  }
+  h1, .logo-word { font-family: "Fraunces", ui-serif, Georgia, serif; color: var(--text-h); }
+  .wrap { max-width: 960px; margin: 0 auto; padding: 0 24px; }
+  header.nav { display: flex; align-items: center; justify-content: space-between; padding: 22px 0; }
+  .logo { display: flex; align-items: center; gap: 8px; text-decoration: none; }
+  .logo-dots { display: flex; gap: 3px; }
+  .logo-dots span { width: 7px; height: 7px; border-radius: 999px; display: block; }
+  .logo-dots span:nth-child(1) { background: var(--hot); }
+  .logo-dots span:nth-child(2) { background: var(--warm); }
+  .logo-dots span:nth-child(3) { background: var(--cold); }
+  .logo-word { font-weight: 600; font-size: 1.2rem; letter-spacing: -0.01em; }
+  .logo-word em { font-style: normal; color: var(--accent); }
+
+  @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+  .rise { opacity: 0; animation: rise 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+  @media (prefers-reduced-motion: reduce) { .rise { opacity: 1; animation: none; } }
+
+  main.center { min-height: calc(100vh - 140px); display: flex; align-items: center; justify-content: center; padding: 24px; }
+  .card {
+    width: 100%; max-width: 440px; text-align: center;
+    border: 1px solid var(--border); border-radius: 10px;
+    background: var(--bg-alt); box-shadow: 0 14px 34px -14px rgba(33, 20, 10, 0.18);
+    padding: 34px 32px;
+  }
+  .check {
+    width: 52px; height: 52px; border-radius: 999px; background: var(--accent-bg);
+    display: flex; align-items: center; justify-content: center; margin: 0 auto 18px;
+  }
+  .check svg { width: 26px; height: 26px; }
+  .card h1 { font-size: 1.5rem; font-weight: 600; margin: 0 0 12px; }
+  .card p { color: var(--text-muted); font-size: 0.92rem; margin: 0 0 14px; }
+  .card code {
+    font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 0.82rem;
+    background: var(--bg); border: 1px solid var(--border); border-radius: 4px; padding: 1px 6px;
+  }
+  .card code.license-key { display: block; word-break: break-all; padding: 8px 10px; margin: 0 0 14px; background: var(--accent-bg); color: var(--text-h); }
+  .card code.license-key[hidden] { display: none; }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 22px; }
+  .btn {
+    display: inline-block; padding: 11px 20px; border-radius: 4px; font-weight: 600;
+    text-decoration: none; font-size: 0.9rem; border: 1px solid transparent;
+    font-family: inherit; transition: transform 0.15s ease, box-shadow 0.15s ease;
+  }
+  .btn-primary { background: var(--accent); color: #fff8ef; }
+  .btn-primary:hover { background: var(--accent-dark); transform: translateY(-1px); box-shadow: 0 6px 16px -6px var(--accent); }
+  .btn-secondary { background: transparent; color: var(--text-h); border-color: var(--border); }
+  .btn-secondary:hover { border-color: var(--accent); }
+  footer { padding: 32px 0 40px; text-align: center; color: var(--text-muted); font-size: 0.85rem; }
+  footer a { color: var(--text-muted); }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="nav">
+      <a class="logo" href="index.html">
+        <span class="logo-dots"><span></span><span></span><span></span></span>
+        <span class="logo-word">CRM <em>Scoring</em></span>
+      </a>
+      <div data-lang-switch></div>
+    </header>
+  </div>
+
+  <main class="center">
+    <div class="card rise">
+      <h1 data-i18n="cx.title">Cancel automatic renewal</h1>
+      <p id="message" data-i18n="cx.intro">Your card won't be charged again, and the bank deletes the saved card. Your plan and license key keep working until the end of the period you've paid for.</p>
+      <div class="actions">
+        <button type="button" id="cancel-btn" class="btn btn-primary" data-i18n="cx.confirm">Cancel renewal</button>
+        <a class="btn btn-secondary" href="index.html" data-i18n="ty.back">Back to the site</a>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      &copy; 2026 Tsovinar Babakhanyan (CRM Scoring). <a href="mailto:hello@crmscoring.com">hello@crmscoring.com</a>
+      &nbsp;·&nbsp; <a href="terms.html" data-i18n="footer.terms">Terms</a>
+      &nbsp;·&nbsp; <a href="privacy.html" data-i18n="footer.privacy">Privacy</a>
+      &nbsp;·&nbsp; <a href="refunds.html" data-i18n="footer.refunds">Refunds</a>
+      &nbsp;·&nbsp; <a href="guardrails.html" data-i18n="footer.guardrails">AI Guardrails</a>
+    </div>
+  </footer>
+  <script>window.PAGE_I18N = {"en": {"page.title": "Cancel automatic renewal — CRM Scoring", "cx.title": "Cancel automatic renewal", "cx.intro": "Your card won't be charged again, and the bank deletes the saved card. Your plan and license key keep working until the end of the period you've paid for.", "cx.confirm": "Cancel renewal", "cx.working": "Cancelling…", "cx.done": "Automatic renewal is cancelled. Access continues until {date}.", "cx.missing": "This cancel link is incomplete. Use the link from your thank-you page, or email hello@crmscoring.com.", "cx.error": "Couldn't cancel:", "ty.back": "Back to the site"}, "ru": {"page.title": "Отмена автопродления — CRM Scoring", "cx.title": "Отменить автопродление", "cx.intro": "С карты больше ничего не спишется, и банк удалит сохранённую карту. План и ключ лицензии работают до конца оплаченного периода.", "cx.confirm": "Отменить продление", "cx.working": "Отменяем…", "cx.done": "Автопродление отменено. Доступ сохраняется до {date}.", "cx.missing": "Ссылка для отмены неполная. Используйте ссылку со страницы благодарности или напишите на hello@crmscoring.com.", "cx.error": "Не удалось отменить:", "ty.back": "Вернуться на сайт"}, "hy": {"page.title": "Ավտոմատ երկարաձգման չեղարկում — CRM Scoring", "cx.title": "Չեղարկել ավտոմատ երկարաձգումը", "cx.intro": "Քարտից այլևս գումար չի գանձվի, և բանկը կջնջի պահված քարտը։ Պլանը և լիցենզիայի բանալին գործում են մինչև վճարված ժամանակահատվածի ավարտը։", "cx.confirm": "Չեղարկել երկարաձգումը", "cx.working": "Չեղարկվում է…", "cx.done": "Ավտոմատ երկարաձգումը չեղարկված է։ Մուտքը պահպանվում է մինչև {date}։", "cx.missing": "Չեղարկման հղումը թերի է։ Օգտագործեք շնորհակալության էջի հղումը կամ գրեք hello@crmscoring.com։", "cx.error": "Չհաջողվեց չեղարկել՝", "ty.back": "Վերադառնալ կայք"}};</script>
+  <script src="assets/lang.js"></script>
+  <script>
+    var API_BASE = "https://ai-lead-generation-scoring.onrender.com/api";
+    var subId = new URLSearchParams(window.location.search).get("id");
+    var message = document.getElementById("message");
+    var button = document.getElementById("cancel-btn");
+    if (!subId || subId.indexOf("bank-sub:") !== 0) {
+      message.textContent = crmLang.t("cx.missing");
+      button.hidden = true;
+    }
+    button.addEventListener("click", function () {
+      button.disabled = true;
+      button.textContent = crmLang.t("cx.working");
+      fetch(API_BASE + "/billing/bank/subscription/" + encodeURIComponent(subId) + "/cancel", {
+        method: "POST", headers: { "Accept-Language": crmLang.lang }
+      }).then(function (res) {
+        return res.json().catch(function () { return {}; }).then(function (body) {
+          if (!res.ok) throw new Error(body.detail || res.status);
+          return body;
+        });
+      }).then(function (result) {
+        var date = new Date(result.access_until * 1000).toLocaleDateString(crmLang.lang);
+        message.textContent = crmLang.t("cx.done", { date: date });
+        button.hidden = true;
+      }, function (err) {
+        button.disabled = false;
+        button.textContent = crmLang.t("cx.confirm");
+        message.textContent = crmLang.t("cx.error") + " " + err.message;
+      });
+    });
+  </script>
+</body>
+</html>

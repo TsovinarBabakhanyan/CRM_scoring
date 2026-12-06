@@ -16,6 +16,7 @@ translated into the few events _handle_event acts on.
 """
 
 import json
+import secrets
 import sys
 import threading
 import time
@@ -29,6 +30,7 @@ from loguru import logger
 from pydantic import BaseModel, EmailStr
 from starlette.concurrency import run_in_threadpool
 
+from .. import config as _config
 from .. import storage
 from ..auth import get_current_tenant, get_optional_tenant
 from ..config import (
@@ -52,6 +54,7 @@ from ..config import (
     STRIPE_WEBHOOK_SECRET,
 )
 from ..middleware import limiter
+from ..services import telegram_bot
 from ..services.license_email import send_license_email
 from ..i18n import request_lang
 from ..services.arca_billing import ArcaBilling, order_created_at
@@ -169,6 +172,7 @@ def _issue_and_deliver(email: str, interval: str, tier: str, transaction_id: str
             + "\n"
         )
     emailed = "@" in email and send_license_email(email, license_key, interval)
+    telegram_bot.license_issued(email, tier, interval, transaction_id, license_key)
     logger.info(
         "Issued license for {} ({}){}",
         email,
@@ -244,6 +248,19 @@ class CheckoutRequest(BaseModel):
 class BankCheckoutRequest(CheckoutRequest):
     # Where the license key is emailed; the bank's card page doesn't ask.
     email: EmailStr | None = None
+    # Save the card and charge it automatically every period until cancelled.
+    renew: bool = False
+
+
+def _wallets_available() -> dict:
+    from .wallets import amount_amd, available
+
+    wallets = available()
+    return {
+        "idram_available": wallets["idram"],
+        "telcell_available": wallets["telcell"],
+        "prices_amd": {f"{t}_{i}": amount_amd(t, i) for t, i in _prices()} if any(wallets.values()) else None,
+    }
 
 
 @router.get("/config")
@@ -251,6 +268,8 @@ def billing_config():
     return {
         "checkout_available": _configured(),
         "bank_card_available": _bank_configured(),
+        "bank_transfer_available": bool(_config.BANK_TRANSFER_DETAILS),
+        **_wallets_available(),
         "currency": BILLING_CURRENCY,
         "environment": "live" if STRIPE_SECRET_KEY.startswith(("sk_live_", "rk_live_")) else "test",
         "price_monthly": PRICE_PRO_MONTHLY or None,
@@ -327,6 +346,8 @@ def cancel_subscription(subscription_id: str, *, immediately: bool = False) -> d
     period, or right away (e.g. the account is being deleted). Returns the
     subscription (None if Stripe no longer has it); raises 502 if it couldn't
     be cancelled, so callers never go on as if billing had stopped when it hasn't."""
+    if subscription_id.startswith("bank-sub:"):
+        return cancel_bank_subscription(subscription_id, immediately=immediately)
     if _is_legacy_paypal(subscription_id):
         # PayPal was removed: it can only be cancelled in the PayPal account.
         logger.warning(
@@ -381,6 +402,11 @@ def bank_checkout(
         return_url = f"{APP_BASE_URL.rstrip('/')}/?bank=1"
         fail_url = f"{APP_BASE_URL.rstrip('/')}/?payment=failed#plans"
     email = str(payload.email) if payload.email else (tenant.email if workspace and tenant.email else None)
+    client_id = None
+    if payload.renew:
+        # The gateway saves the card under this id, for the renewals.
+        client_id = f"crm-{secrets.token_hex(12)}"
+        metadata["renew"] = "1"
     started = _call(
         "start card payment",
         _bank().create_order,
@@ -392,12 +418,13 @@ def bank_checkout(
         fail_url=fail_url,
         email=email,
         lang=request_lang(request),
+        client_id=client_id,
     )
     return {"url": started["url"], "order_id": started["id"]}
 
 
 def _fulfil_one_off(order_id: str, paid: bool, amount: int | None, started: int | None,
-                    metadata: dict, email: str | None) -> dict:
+                    metadata: dict, email: str | None, renewing_id: str | None = None) -> dict:
     """A one-off bank card payment for one
     period of a plan: returns its license key, or upgrades the workspace
     until the paid period ends. Nothing renews, so there's nothing to
@@ -424,7 +451,11 @@ def _fulfil_one_off(order_id: str, paid: bool, amount: int | None, started: int 
 
     tenant_id = subscription["metadata"].get("tenant_id")
     upgraded = bool(HOSTED_MODE and tenant_id)
-    if upgraded:
+    if upgraded and renewing_id:
+        # Renews automatically: the workspace keeps the plan, and the
+        # subscription stays on it so it can be cancelled from the app.
+        storage.set_tenant_subscription(tenant_id, plan[0], renewing_id)
+    elif upgraded:
         # The workspace gets the plan until the paid period ends, with no
         # subscription left on it to cancel. Re-running this (a reload)
         # just sets the same end date again.
@@ -440,13 +471,166 @@ def _fulfil_one_off(order_id: str, paid: bool, amount: int | None, started: int 
 @limiter.limit(RATE_LIMIT_AUTH)
 def bank_order(request: Request, order_id: str = PathParam(max_length=64, pattern=r"^[A-Za-z0-9-]+$")):
     """Confirms a bank card payment and returns its license key (or that
-    the workspace was upgraded until the paid period ends)."""
+    the workspace was upgraded). If the buyer chose automatic renewal and
+    the bank saved the card, this also starts the renewals; the response
+    then carries the subscription id, which is what cancels them."""
     order = _call("look up the card payment", _bank().get_order, order_id)
     metadata = order["metadata"]
-    return _fulfil_one_off(
+    started = order_created_at(order["order_number"])
+    renewing = None
+    if order["paid"] and metadata.get("renew") and started is not None and metadata.get("interval") in _INTERVALS:
+        if order.get("binding_id") and order.get("client_id"):
+            renewing = storage.create_bank_subscription(
+                first_order_id=order["id"],
+                tenant_id=metadata.get("tenant_id") if HOSTED_MODE else None,
+                email=metadata.get("email") or None,
+                tier=metadata.get("tier") or "pro",
+                interval=metadata["interval"],
+                client_id=order["client_id"],
+                binding_id=order["binding_id"],
+                period_end=started + _period_days(metadata["interval"]) * 86400,
+            )
+        else:
+            logger.warning(
+                "Order {} asked for automatic renewal but the bank didn't save the card -- "
+                "ask the bank to switch on bindings (recurring payments). Treated as a one-off payment.",
+                order_id,
+            )
+    result = _fulfil_one_off(
         f"bank:{order['id']}", order["paid"], order.get("amount"),
-        order_created_at(order["order_number"]), metadata, metadata.get("email"),
+        started, metadata, metadata.get("email"),
+        renewing_id=renewing["id"] if renewing and renewing["status"] == "active" else None,
     )
+    if renewing:
+        result = {**result, "renews": renewing["status"] == "active", "subscription_id": renewing["id"],
+                  "renews_at": renewing["period_end"]}
+    return result
+
+
+def _period_days(interval: str) -> int:
+    """Length of a paid period (the key itself stays valid a little longer)."""
+    return 365 if interval == "annual" else 30
+
+
+def cancel_bank_subscription(sub_id: str, *, immediately: bool = False) -> dict | None:
+    """Stops renewals of a bank card subscription and deletes the saved
+    card. Access runs to the end of the paid period (or ends now)."""
+    sub = storage.get_bank_subscription(sub_id)
+    if sub is None:
+        return None
+    if sub["status"] == "active":
+        try:
+            _bank().unbind(sub["binding_id"])
+        except (BillingError, HTTPException) as exc:
+            # Never keep charging: renewals stop either way (status below).
+            logger.warning("Couldn't delete the saved card of {}: {}", sub_id, exc)
+    status = "ended" if immediately else "cancelled"
+    if sub["status"] != "ended":
+        storage.update_bank_subscription(sub_id, status=status)
+    logger.info("Bank subscription {} {} (paid until {})", sub_id, status, sub["period_end"])
+    return {"id": sub_id, "status": status, "current_period_end": sub["period_end"],
+            "cancel_at_period_end": True}
+
+
+@router.post("/bank/subscription/{sub_id}/cancel")
+@limiter.limit(RATE_LIMIT_AUTH)
+def cancel_bank_subscription_by_link(
+    request: Request, sub_id: str = PathParam(max_length=64, pattern=r"^bank-sub:[A-Za-z0-9_-]+$"),
+):
+    """Self-serve cancel for a license-key buyer. The subscription id is a
+    long random secret only the buyer was given (thank-you page), so it
+    works like a private cancel link. A hosted workspace that it upgraded
+    keeps its plan until the paid period ends."""
+    sub = storage.get_bank_subscription(sub_id)
+    if sub is None:
+        raise HTTPException(status_code=404, detail="Subscription not found.")
+    cancelled = cancel_bank_subscription(sub_id)
+    if sub["tenant_id"]:
+        storage.end_tenant_subscription(sub_id, sub["period_end"])
+    return {"status": "cancelled", "access_until": cancelled["current_period_end"]}
+
+
+# A failed renewal is retried once a day; after this many it ends.
+_RENEWAL_ATTEMPTS = 3
+
+
+def renew_due_bank_subscriptions(now: float | None = None) -> dict:
+    """Charges the saved card of every bank subscription whose period has
+    ended (run every hour by app.main). Paid: the next period starts, a
+    fresh license key is issued (and emailed) or the workspace keeps its
+    plan. Declined: retried daily; after the last try the plan ends.
+    Cancelled subscriptions just end when their period is over."""
+    if not _bank_configured():
+        return {"renewed": 0, "failed": 0, "ended": 0}
+    now = time.time() if now is None else now
+    counts = {"renewed": 0, "failed": 0, "ended": 0}
+    for sub in storage.due_bank_subscriptions(now):
+        if not storage.claim_bank_subscription(sub["id"], now, now + 3600):
+            continue
+        if sub["status"] == "cancelled":
+            storage.update_bank_subscription(sub["id"], status="ended")
+            if sub["tenant_id"]:
+                storage.end_tenant_subscription(sub["id"], None)
+            counts["ended"] += 1
+            continue
+        try:
+            outcome = _renew_one(sub, now)
+        except Exception as exc:  # noqa: BLE001 - one bad subscription mustn't stop the rest
+            logger.exception("Renewal of {} crashed: {}", sub["id"], exc)
+            outcome = "failed"
+        counts[outcome] += 1
+    if any(counts.values()):
+        logger.info("Bank renewals: {}", counts)
+    return counts
+
+
+def _renew_one(sub: dict, now: float) -> str:
+    tier, interval = sub["tier"], sub["billing_interval"]
+    metadata = {"tier": tier, "interval": interval, "renewal_of": sub["id"]}
+    try:
+        order = _bank().charge_binding(
+            binding_id=sub["binding_id"],
+            client_id=sub["client_id"],
+            amount=_amount_cents(tier, interval),
+            currency=BILLING_CURRENCY,
+            description=f"{_PRODUCT_NAMES[tier]} ({interval}, renewal)",
+            metadata=metadata,
+            return_url=f"{APP_BASE_URL.rstrip('/')}/",
+        )
+        paid = bool(order.get("paid"))
+        reason = order.get("error") or ""
+    except BillingError as exc:
+        paid, reason = False, str(exc)
+
+    if not paid:
+        failures = sub["failures"] + 1
+        if failures >= _RENEWAL_ATTEMPTS:
+            logger.warning("Renewal of {} declined {} times ({}); ending it.", sub["id"], failures, reason)
+            storage.update_bank_subscription(sub["id"], status="ended", failures=failures)
+            if sub["tenant_id"]:
+                storage.end_tenant_subscription(sub["id"], None)
+            try:
+                _bank().unbind(sub["binding_id"])
+            except BillingError:
+                pass
+            return "ended"
+        logger.warning("Renewal of {} declined ({}); retrying tomorrow.", sub["id"], reason)
+        storage.update_bank_subscription(sub["id"], failures=failures, next_attempt=now + 86400)
+        return "failed"
+
+    period_end = max(sub["period_end"], now) + _period_days(interval) * 86400
+    storage.update_bank_subscription(sub["id"], period_end=period_end, next_attempt=period_end, failures=0)
+    _fulfil({
+        "id": sub["id"],
+        "status": "active",
+        "customer_email": sub["email"],
+        "metadata": {"tier": tier, "interval": interval},
+        "current_period_end": int(period_end),
+    })
+    if sub["tenant_id"]:
+        storage.set_tenant_subscription(sub["tenant_id"], tier, sub["id"])
+    logger.info("Renewed {} until {}", sub["id"], int(period_end))
+    return "renewed"
 
 
 @router.post("/stripe/webhook")

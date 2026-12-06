@@ -125,6 +125,7 @@
       <h1 data-i18n="ty.title">Thanks for subscribing</h1>
       <p id="message" data-i18n="ty.onItsWay">Your license key is on its way to the email you paid with.</p>
       <code id="license-key" class="license-key" hidden></code>
+      <p id="renew-info" hidden><span id="renew-text"></span> <a id="renew-cancel" href="cancel.html"></a></p>
       <p data-i18n-html="ty.howTo">
         Add it to your self-hosted deployment's <code>.env</code> as
         <code>LICENSE_KEY</code> (with <code>LICENSE_REQUIRED=true</code>) to unlock
@@ -147,7 +148,7 @@
       &nbsp;·&nbsp; <a href="guardrails.html" data-i18n="footer.guardrails">AI Guardrails</a>
     </div>
   </footer>
-  <script>window.PAGE_I18N = {"en": {"page.title": "Thanks for subscribing — CRM Scoring", "ty.title": "Thanks for subscribing", "ty.onItsWay": "Your license key is on its way to the email you paid with.", "ty.howTo": "Add it to your self-hosted deployment's <code>.env</code> as <code>LICENSE_KEY</code> (with <code>LICENSE_REQUIRED=true</code>) to unlock the full product.", "ty.noEmail": "Don't see it in a minute or two? Check spam, or contact support with the email address you paid with.", "ty.hosted": "Set up a hosted workspace", "ty.back": "Back to the site", "ty.confirming": "Confirming your payment…", "ty.errConfirm": "Couldn't confirm the payment.", "ty.key": "Your license key:", "ty.keyEmailed": "Your license key (also emailed to {email}):", "ty.ifCharged": "If you were charged, email tsovinar.babakhanyan@hotmail.com and we'll sort it out.", "ty.pending": "Thanks! Your payment is still being confirmed. Your license key will be emailed to you within a few minutes.", "ty.failed": "We couldn't confirm your subscription automatically. If you were charged, email tsovinar.babakhanyan@hotmail.com and we'll sort it out."}, "ru": {"page.title": "Спасибо за подписку — CRM Scoring", "ty.title": "Спасибо за подписку", "ty.onItsWay": "Ключ лицензии отправлен на почту, с которой вы платили.", "ty.howTo": "Добавьте его в файл <code>.env</code> вашего сервера как <code>LICENSE_KEY</code> (вместе с <code>LICENSE_REQUIRED=true</code>), чтобы открыть все функции.", "ty.noEmail": "Письмо не пришло за пару минут? Проверьте спам или напишите в поддержку, указав адрес, с которого платили.", "ty.hosted": "Создать рабочее пространство у нас", "ty.back": "Вернуться на сайт", "ty.confirming": "Подтверждаем оплату…", "ty.errConfirm": "Не удалось подтвердить оплату.", "ty.key": "Ваш ключ лицензии:", "ty.keyEmailed": "Ваш ключ лицензии (также отправлен на {email}):", "ty.ifCharged": "Если деньги списались, напишите на tsovinar.babakhanyan@hotmail.com, и мы всё решим.", "ty.pending": "Спасибо! Оплата ещё подтверждается. Ключ лицензии придёт на почту в течение нескольких минут.", "ty.failed": "Не удалось автоматически подтвердить подписку. Если деньги списались, напишите на tsovinar.babakhanyan@hotmail.com, и мы всё решим."}, "hy": {"page.title": "Շնորհակալություն բաժանորդագրության համար — CRM Scoring", "ty.title": "Շնորհակալություն բաժանորդագրության համար", "ty.onItsWay": "Ձեր լիցենզիայի բանալին ուղարկվում է այն էլ. հասցեին, որով վճարել եք։", "ty.howTo": "Ավելացրեք այն ձեր սերվերի <code>.env</code> ֆայլում որպես <code>LICENSE_KEY</code> (<code>LICENSE_REQUIRED=true</code>-ի հետ)՝ ամբողջական գործառույթները բացելու համար։", "ty.noEmail": "Նամակը մեկ-երկու րոպեում չի՞ եկել։ Ստուգեք սպամը կամ դիմեք աջակցությանը՝ նշելով այն էլ. հասցեն, որով վճարել եք։", "ty.hosted": "Ստեղծել աշխատանքային տարածք մեզ մոտ", "ty.back": "Վերադառնալ կայք", "ty.confirming": "Վճարումը հաստատվում է…", "ty.errConfirm": "Չհաջողվեց հաստատել վճարումը։", "ty.key": "Ձեր լիցենզիայի բանալին՝", "ty.keyEmailed": "Ձեր լիցենզիայի բանալին (ուղարկվել է նաև {email} հասցեին)՝", "ty.ifCharged": "Եթե գումարը գանձվել է, գրեք tsovinar.babakhanyan@hotmail.com հասցեին, և մենք կլուծենք հարցը։", "ty.pending": "Շնորհակալություն։ Վճարումը դեռ հաստատվում է։ Լիցենզիայի բանալին կուղարկվի ձեր էլ. փոստին մի քանի րոպեի ընթացքում։", "ty.failed": "Չհաջողվեց ավտոմատ հաստատել ձեր բաժանորդագրությունը։ Եթե գումարը գանձվել է, գրեք tsovinar.babakhanyan@hotmail.com հասցեին, և մենք կլուծենք հարցը։"}};</script>
+  <script>window.PAGE_I18N = {"en": {"page.title": "Thanks for subscribing — CRM Scoring", "ty.title": "Thanks for subscribing", "ty.onItsWay": "Your license key is on its way to the email you paid with.", "ty.howTo": "Add it to your self-hosted deployment's <code>.env</code> as <code>LICENSE_KEY</code> (with <code>LICENSE_REQUIRED=true</code>) to unlock the full product.", "ty.noEmail": "Don't see it in a minute or two? Check spam, or contact support with the email address you paid with.", "ty.hosted": "Set up a hosted workspace", "ty.back": "Back to the site", "ty.confirming": "Confirming your payment…", "ty.errConfirm": "Couldn't confirm the payment.", "ty.key": "Your license key:", "ty.keyEmailed": "Your license key (also emailed to {email}):", "ty.ifCharged": "If you were charged, email tsovinar.babakhanyan@hotmail.com and we'll sort it out.", "ty.pending": "Thanks! Your payment is still being confirmed. Your license key will be emailed to you within a few minutes.", "ty.failed": "We couldn't confirm your subscription automatically. If you were charged, email tsovinar.babakhanyan@hotmail.com and we'll sort it out.", "ty.renews": "Your card is charged automatically every period until you cancel. Bookmark this private link to cancel any time:", "ty.cancelLink": "Cancel automatic renewal"}, "ru": {"page.title": "Спасибо за подписку — CRM Scoring", "ty.title": "Спасибо за подписку", "ty.onItsWay": "Ключ лицензии отправлен на почту, с которой вы платили.", "ty.howTo": "Добавьте его в файл <code>.env</code> вашего сервера как <code>LICENSE_KEY</code> (вместе с <code>LICENSE_REQUIRED=true</code>), чтобы открыть все функции.", "ty.noEmail": "Письмо не пришло за пару минут? Проверьте спам или напишите в поддержку, указав адрес, с которого платили.", "ty.hosted": "Создать рабочее пространство у нас", "ty.back": "Вернуться на сайт", "ty.confirming": "Подтверждаем оплату…", "ty.errConfirm": "Не удалось подтвердить оплату.", "ty.key": "Ваш ключ лицензии:", "ty.keyEmailed": "Ваш ключ лицензии (также отправлен на {email}):", "ty.ifCharged": "Если деньги списались, напишите на tsovinar.babakhanyan@hotmail.com, и мы всё решим.", "ty.pending": "Спасибо! Оплата ещё подтверждается. Ключ лицензии придёт на почту в течение нескольких минут.", "ty.failed": "Не удалось автоматически подтвердить подписку. Если деньги списались, напишите на tsovinar.babakhanyan@hotmail.com, и мы всё решим.", "ty.renews": "Оплата списывается с карты автоматически каждый период, пока вы не отмените. Сохраните эту личную ссылку, чтобы отменить в любой момент:", "ty.cancelLink": "Отменить автопродление"}, "hy": {"page.title": "Շնորհակալություն բաժանորդագրության համար — CRM Scoring", "ty.title": "Շնորհակալություն բաժանորդագրության համար", "ty.onItsWay": "Ձեր լիցենզիայի բանալին ուղարկվում է այն էլ. հասցեին, որով վճարել եք։", "ty.howTo": "Ավելացրեք այն ձեր սերվերի <code>.env</code> ֆայլում որպես <code>LICENSE_KEY</code> (<code>LICENSE_REQUIRED=true</code>-ի հետ)՝ ամբողջական գործառույթները բացելու համար։", "ty.noEmail": "Նամակը մեկ-երկու րոպեում չի՞ եկել։ Ստուգեք սպամը կամ դիմեք աջակցությանը՝ նշելով այն էլ. հասցեն, որով վճարել եք։", "ty.hosted": "Ստեղծել աշխատանքային տարածք մեզ մոտ", "ty.back": "Վերադառնալ կայք", "ty.confirming": "Վճարումը հաստատվում է…", "ty.errConfirm": "Չհաջողվեց հաստատել վճարումը։", "ty.key": "Ձեր լիցենզիայի բանալին՝", "ty.keyEmailed": "Ձեր լիցենզիայի բանալին (ուղարկվել է նաև {email} հասցեին)՝", "ty.ifCharged": "Եթե գումարը գանձվել է, գրեք tsovinar.babakhanyan@hotmail.com հասցեին, և մենք կլուծենք հարցը։", "ty.pending": "Շնորհակալություն։ Վճարումը դեռ հաստատվում է։ Լիցենզիայի բանալին կուղարկվի ձեր էլ. փոստին մի քանի րոպեի ընթացքում։", "ty.failed": "Չհաջողվեց ավտոմատ հաստատել ձեր բաժանորդագրությունը։ Եթե գումարը գանձվել է, գրեք tsovinar.babakhanyan@hotmail.com հասցեին, և մենք կլուծենք հարցը։", "ty.renews": "Վճարը գանձվում է քարտից ավտոմատ յուրաքանչյուր ժամանակահատված, մինչև չեղարկեք։ Պահեք այս անձնական հղումը՝ ցանկացած պահի չեղարկելու համար՝", "ty.cancelLink": "Չեղարկել ավտոմատ երկարաձգումը"}};</script>
   <script src="assets/lang.js"></script>
   <script>
     // Checkout sends buyers here with ?session_id=<checkout session>; confirm it
@@ -162,7 +163,35 @@
     var bankOrderId = params.get("bank") ? params.get("orderId") : null;
     var sessionId = params.get("session_id") || bankOrderId;
     var confirmPath = bankOrderId ? "/billing/bank/order/" : "/billing/session/";
-    if (sessionId) {
+    // Idram / Telcell send the buyer back with ?wallet=1 (the order id is
+    // remembered from checkout); the key appears once the wallet's
+    // confirmation reaches the server, usually within seconds.
+    var walletOrder = null;
+    if (params.get("wallet")) {
+      walletOrder = /^W[0-9A-F]{20}$/.test(params.get("wallet")) ? params.get("wallet") : null;
+      if (!walletOrder) { try { walletOrder = sessionStorage.getItem("crmscoring_wallet_order"); } catch (e) {} }
+      if (!walletOrder) walletOrder = params.get("EDP_BILL_NO");
+    }
+    if (walletOrder) {
+      message.textContent = crmLang.t("ty.confirming");
+      var tries = 0;
+      (function poll() {
+        fetch(API_BASE + "/billing/wallet/order/" + encodeURIComponent(walletOrder), { headers: { "Accept-Language": crmLang.lang } })
+          .then(function (res) { return res.json().then(function (body) { if (!res.ok) throw new Error(body.detail || crmLang.t("ty.errConfirm")); return body; }); })
+          .then(function (result) {
+            if (result.status === "ok" && result.license_key) {
+              message.textContent = crmLang.t("ty.keyEmailed", { email: result.email });
+              keyEl.textContent = result.license_key;
+              keyEl.hidden = false;
+              try { sessionStorage.removeItem("crmscoring_wallet_order"); } catch (e) {}
+            } else if (++tries < 40) {
+              setTimeout(poll, 3000);
+            } else {
+              message.textContent = crmLang.t("ty.onItsWay");
+            }
+          }, function (err) { message.textContent = err.message + " " + crmLang.t("ty.ifCharged"); });
+      })();
+    } else if (sessionId) {
       message.textContent = crmLang.t("ty.confirming");
       fetch(API_BASE + confirmPath + encodeURIComponent(sessionId), { headers: { "Accept-Language": crmLang.lang } }).then(function (res) {
         return res.json().catch(function () { return {}; }).then(function (body) {
@@ -176,6 +205,15 @@
           keyEl.hidden = false;
         } else {
           message.textContent = crmLang.t("ty.onItsWay");
+        }
+        if (result.renews && result.subscription_id) {
+          // Paid by bank card with automatic renewal: the subscription id is
+          // the buyer's private cancel link.
+          var link = document.getElementById("renew-cancel");
+          link.href = "cancel.html?id=" + encodeURIComponent(result.subscription_id);
+          link.textContent = crmLang.t("ty.cancelLink");
+          document.getElementById("renew-text").textContent = crmLang.t("ty.renews");
+          document.getElementById("renew-info").hidden = false;
         }
       }, function (err) {
         message.textContent = err.message + " " + crmLang.t("ty.ifCharged");

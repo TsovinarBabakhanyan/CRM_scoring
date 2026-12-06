@@ -231,7 +231,7 @@
   .checkout .link-btn { background: none; border: 0; padding: 0; font: inherit; font-size: 0.85rem; color: var(--text-muted); text-decoration: underline; cursor: pointer; }
   .checkout .fine { font-size: 0.8rem; color: var(--text-muted); margin: 4px 0 14px; }
   .checkout label { display: block; font-size: 0.82rem; font-weight: 600; color: var(--text-h); margin-bottom: 10px; }
-  .checkout input[type=email] {
+  .checkout input[type=email], .checkout input[type=text] {
     display: block; width: 100%; box-sizing: border-box; margin-top: 4px; padding: 9px 10px; font: inherit;
     border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--text-h);
   }
@@ -244,7 +244,14 @@
   .checkout #bank-transfer a { color: var(--accent); }
   .checkout .mono { font-family: "IBM Plex Mono", monospace; font-weight: 600; }
   .checkout .error { color: var(--hot); font-size: 0.85rem; }
+  .checkout #wallet-checkout:not([hidden]) { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border); }
+  .checkout .wallet-btns { display: flex; gap: 10px; }
+  .checkout .wallet-btns .btn { flex: 1; font: inherit; }
+  .checkout #transfer-checkout:not([hidden]) { margin-top: 4px; }
   .checkout #bank-checkout:not([hidden]) ~ #card-checkout:not([hidden]) { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border); }
+  .checkout .renew { display: flex; align-items: center; gap: 8px; margin: 12px 0 2px; font-weight: 600; cursor: pointer; }
+  .checkout .renew input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
+  .checkout #renew-note { margin: 0 0 14px; }
   .checkout button:disabled { opacity: 0.55; cursor: not-allowed; transform: none; box-shadow: none; }
 
   footer { padding: 36px 0 48px; border-top: 1px solid var(--border); text-align: center; color: var(--text-muted); font-size: 0.85rem; }
@@ -404,11 +411,24 @@
         </div>
         <!-- Card payment through the bank (any Visa, Mastercard or ArCa card) appears once the server says it's switched on. -->
         <div id="bank-checkout" hidden>
-          <p class="fine" data-i18n="bank.fine">Pay by card — Visa, Mastercard or ArCa, from any bank. One payment for the period you picked; it doesn't renew by itself. Your license key is shown and emailed right after.</p>
+          <p class="fine" data-i18n="bank.fine">Pay by card — Visa, Mastercard or ArCa, from any bank. Your license key is shown and emailed right after.</p>
+          <label class="renew"><input type="checkbox" id="auto-renew" checked onchange="updateRenewNote()" /> <span data-i18n="renew.label">Renew automatically</span></label>
+          <p class="fine" id="renew-note">Renews every period; cancel any time.</p>
           <label><span data-i18n="bank.email">Email for your license key</span>
             <input type="email" id="bank-email" autocomplete="email" placeholder="you@company.com" />
           </label>
           <button type="button" id="bank-pay" class="btn btn-primary" style="width:100%; font: inherit;" onclick="payByBankCard()" data-i18n="bank.pay">Pay by card</button>
+        </div>
+        <!-- Idram / Telcell Wallet (Armenian e-wallets, paid in AMD), shown once the server says they're set up. -->
+        <div id="wallet-checkout" hidden>
+          <p class="fine" id="wallet-fine">Or pay with Idram or Telcell Wallet.</p>
+          <label><span data-i18n="bank.email">Email for your license key</span>
+            <input type="email" id="wallet-email" autocomplete="email" placeholder="you@company.com" />
+          </label>
+          <div class="wallet-btns">
+            <button type="button" id="pay-idram" class="btn btn-secondary" onclick="payByWallet('idram')" hidden>Idram</button>
+            <button type="button" id="pay-telcell" class="btn btn-secondary" onclick="payByWallet('telcell')" hidden>Telcell</button>
+          </div>
         </div>
         <!-- Card checkout only appears once the server says it's switched on. -->
         <div id="card-checkout" hidden>
@@ -427,6 +447,17 @@
             <dt data-i18n="bt.purpose">Payment details</dt><dd id="bt-purpose"></dd>
           </dl>
           <p class="fine"><span data-i18n="bt.after">After paying, send the receipt and your email to</span> <a id="bt-mail" href="mailto:hello@crmscoring.com">hello@crmscoring.com</a><span data-i18n="bt.after2"> — your license key arrives within one business day.</span></p>
+        </div>
+        <!-- Pay by bank transfer: an invoice with the seller's bank details, shown once the server says it's offered. -->
+        <div id="transfer-checkout" hidden>
+          <p class="fine" data-i18n="transfer.fine">Need an invoice for your company? Get one with a reference number — your license key is emailed automatically as soon as the transfer arrives (usually 1–3 business days).</p>
+          <label><span data-i18n="transfer.company">Company name</span>
+            <input type="text" id="transfer-company" autocomplete="organization" maxlength="200" />
+          </label>
+          <label><span data-i18n="transfer.email">Email for the invoice and license key</span>
+            <input type="email" id="transfer-email" autocomplete="email" placeholder="you@company.com" />
+          </label>
+          <button type="button" id="transfer-pay" class="btn btn-secondary" style="width:100%; font: inherit;" onclick="payByTransfer()" data-i18n="transfer.pay">Get an invoice</button>
         </div>
         <p id="checkout-form-error" class="error" hidden></p>
       </div>
@@ -473,11 +504,25 @@
     // the same language.
     var I18N = {
       en: {
-        "bank.fine": "Pay by card — Visa, Mastercard or ArCa, from any bank. One payment for the period you picked; it doesn't renew by itself. Your license key is shown and emailed right after.",
+        "bank.fine": "Pay by card — Visa, Mastercard or ArCa, from any bank. Your license key is shown and emailed right after.",
+        "renew.label": "Renew automatically",
+        "renew.on": "Renews every {period}; cancel any time.",
+        "renew.off": "One payment for one {period}; it won't renew. Pay again when you want to continue.",
+        "renew.month": "month",
+        "renew.year": "year",
         "bank.email": "Email for your license key",
         "bank.pay": "Pay by card",
         "bank.opening": "Opening the secure card page…",
         "bank.failed": "The card payment didn't go through, so nothing was charged. You can try again or pick another way to pay.",
+        "transfer.fine": "Need an invoice for your company? Get one with a reference number — your license key is emailed automatically as soon as the transfer arrives (usually 1–3 business days).",
+        "transfer.company": "Company name",
+        "transfer.email": "Email for the invoice and license key",
+        "transfer.pay": "Get an invoice",
+        "transfer.working": "Preparing the invoice…",
+        "transfer.need": "Enter the company name and a valid email.",
+        "wallet.fine": "Or pay {amount} with Idram or Telcell Wallet. Your license key is shown and emailed right after.",
+        "wallet.need": "Enter the email for your license key.",
+        "wallet.opening": "Opening…",
         "meta.title": "CRM Scoring — AI Lead Scoring, Self-Hosted",
         "meta.description": "Hybrid rule + LLM lead scoring you self-host. Your CRM data never leaves your infrastructure.",
         "nav.language": "Language",
@@ -556,11 +601,25 @@
         "footer.guardrails": "AI Guardrails"
       },
       ru: {
-        "bank.fine": "Оплата картой — Visa, Mastercard или ArCa любого банка. Один платёж за выбранный период, без автоматического продления. Ключ лицензии показывается и приходит на почту сразу после оплаты.",
+        "bank.fine": "Оплата картой — Visa, Mastercard или ArCa любого банка. Ключ лицензии показывается и приходит на почту сразу после оплаты.",
+        "renew.label": "Продлевать автоматически",
+        "renew.on": "Продлевается каждый {period}; отменить можно в любой момент.",
+        "renew.off": "Один платёж за один {period}, без продления. Оплатите снова, когда захотите продолжить.",
+        "renew.month": "месяц",
+        "renew.year": "год",
         "bank.email": "Почта для ключа лицензии",
         "bank.pay": "Оплатить картой",
         "bank.opening": "Открываем защищённую страницу оплаты…",
         "bank.failed": "Оплата картой не прошла, деньги не списаны. Попробуйте ещё раз или выберите другой способ оплаты.",
+        "transfer.fine": "Нужен счёт для компании? Получите счёт с номером — ключ лицензии придёт на почту автоматически, как только перевод поступит (обычно 1–3 рабочих дня).",
+        "transfer.company": "Название компании",
+        "transfer.email": "Email для счёта и ключа лицензии",
+        "transfer.pay": "Получить счёт",
+        "transfer.working": "Готовим счёт…",
+        "transfer.need": "Укажите название компании и правильный email.",
+        "wallet.fine": "Или оплатите {amount} через Idram или Telcell Wallet. Ключ лицензии покажем и отправим на почту сразу после оплаты.",
+        "wallet.need": "Укажите email для ключа лицензии.",
+        "wallet.opening": "Открываем…",
         "meta.title": "CRM Scoring — оценка лидов с ИИ на вашем сервере",
         "meta.description": "Гибридная оценка лидов по правилам и с помощью LLM, которую вы размещаете у себя. Данные CRM не покидают вашу инфраструктуру.",
         "nav.language": "Язык",
@@ -639,11 +698,25 @@
         "footer.guardrails": "Принципы ИИ"
       },
       hy: {
-        "bank.fine": "Վճարեք քարտով՝ Visa, Mastercard կամ ArCa, ցանկացած բանկի։ Մեկ վճարում ընտրված ժամանակահատվածի համար, առանց ավտոմատ երկարաձգման։ Լիցենզիայի բանալին ցույց է տրվում և ուղարկվում էլ. փոստով անմիջապես վճարումից հետո։",
+        "bank.fine": "Վճարեք քարտով՝ Visa, Mastercard կամ ArCa, ցանկացած բանկի։ Լիցենզիայի բանալին ցույց է տրվում և ուղարկվում էլ. փոստով անմիջապես վճարումից հետո։",
+        "renew.label": "Երկարաձգել ավտոմատ",
+        "renew.on": "Երկարաձգվում է յուրաքանչյուր {period}․ կարող եք չեղարկել ցանկացած պահի։",
+        "renew.off": "Մեկ վճարում մեկ {period}ի համար՝ առանց երկարաձգման։ Վճարեք կրկին, երբ ցանկանաք շարունակել։",
+        "renew.month": "ամիս",
+        "renew.year": "տարի",
         "bank.email": "Էլ. հասցե լիցենզիայի բանալու համար",
         "bank.pay": "Վճարել քարտով",
         "bank.opening": "Բացվում է անվտանգ վճարման էջը…",
         "bank.failed": "Քարտով վճարումը չանցավ, գումար չի գանձվել։ Փորձեք կրկին կամ ընտրեք վճարման այլ եղանակ։",
+        "transfer.fine": "Ընկերության համար հաշի՞վ է պետք։ Ստացեք համարակալված հաշիվ․ լիցենզիայի բանալին ավտոմատ կուղարկվի էլ. փոստով փոխանցումը ստանալուն պես (սովորաբար 1–3 աշխատանքային օր)։",
+        "transfer.company": "Ընկերության անվանումը",
+        "transfer.email": "Էլ. փոստ՝ հաշվի և լիցենզիայի բանալու համար",
+        "transfer.pay": "Ստանալ հաշիվ",
+        "transfer.working": "Հաշիվը պատրաստվում է…",
+        "transfer.need": "Նշեք ընկերության անվանումը և ճիշտ էլ. փոստ։",
+        "wallet.fine": "Կամ վճարեք {amount} Idram-ով կամ Telcell Wallet-ով։ Լիցենզիայի բանալին կցուցադրվի և կուղարկվի էլ. փոստով անմիջապես։",
+        "wallet.need": "Նշեք էլ. փոստը լիցենզիայի բանալու համար։",
+        "wallet.opening": "Բացվում է…",
         "meta.title": "CRM Scoring — լիդերի գնահատում AI-ով ձեր սերվերում",
         "meta.description": "Լիդերի հիբրիդային գնահատում՝ կանոններով և LLM-ով, որը տեղադրում եք ձեր սերվերում։ CRM-ի տվյալները երբեք դուրս չեն գալիս ձեր ենթակառուցվածքից։",
         "nav.language": "Լեզու",
@@ -864,16 +937,39 @@
       var plan = checkoutPlan;
       $("card-checkout").hidden = true;
       $("bank-checkout").hidden = true;
+      $("transfer-checkout").hidden = true;
+      $("wallet-checkout").hidden = true;
+      $("pay-idram").disabled = $("pay-telcell").disabled = false;
+      $("pay-idram").textContent = "Idram"; $("pay-telcell").textContent = "Telcell";
+      $("transfer-pay").disabled = false;
+      $("transfer-pay").textContent = t("transfer.pay");
       $("bank-pay").disabled = false;
       $("bank-pay").textContent = t("bank.pay");
+      updateRenewNote();
       api("/billing/config").then(function (config) {
         if (checkoutPlan !== plan) return;
         var cardToo = !!config.checkout_available;
         var bankToo = !!config.bank_card_available;
         $("bank-checkout").hidden = !bankToo;
         $("card-checkout").hidden = !cardToo;
-        // Bank transfer is always there, so no "unavailable" message.
+        var transferToo = !!config.bank_transfer_available;
+        $("transfer-checkout").hidden = !transferToo;
+        var idram = !!config.idram_available, telcell = !!config.telcell_available;
+        $("pay-idram").hidden = !idram;
+        $("pay-telcell").hidden = !telcell;
+        $("wallet-checkout").hidden = !(idram || telcell);
+        if (idram || telcell) {
+          var amd = (config.prices_amd || {})[plan.tier + "_" + plan.interval];
+          $("wallet-fine").textContent = t("wallet.fine", { amount: amd ? amd.toLocaleString() + " ֏" : "" });
+        }
+        // Bank transfer to the account is always shown, so no "unavailable" message.
       }, function () {});
+    }
+    // Bank card: the bank saves the card and charges it every period until
+    // cancelled, or it's one payment for one period.
+    function updateRenewNote() {
+      var period = t(checkoutPlan && checkoutPlan.interval === "annual" ? "renew.year" : "renew.month");
+      $("renew-note").textContent = t($("auto-renew").checked ? "renew.on" : "renew.off", { period: period });
     }
     function payByBankCard() {
       if (!checkoutPlan) return;
@@ -882,7 +978,7 @@
       if (email && !$("bank-email").checkValidity()) { $("bank-email").reportValidity(); return; }
       $("bank-pay").disabled = true;
       $("bank-pay").textContent = t("bank.opening");
-      var body = { tier: checkoutPlan.tier, interval: checkoutPlan.interval, source: "site" };
+      var body = { tier: checkoutPlan.tier, interval: checkoutPlan.interval, source: "site", renew: $("auto-renew").checked };
       if (email) body.email = email;
       api("/billing/bank/checkout", {
         method: "POST",
@@ -893,6 +989,60 @@
       }, function (err) {
         $("bank-pay").disabled = false;
         $("bank-pay").textContent = t("bank.pay");
+        formError(err.message);
+      });
+    }
+    // Idram / Telcell: the server records the order and returns the wallet's
+    // payment form, which is posted so the buyer pays on the wallet's page.
+    function payByWallet(provider) {
+      if (!checkoutPlan) return;
+      formError("");
+      var email = $("wallet-email").value.trim();
+      if (!email || !$("wallet-email").checkValidity()) { formError(t("wallet.need")); return; }
+      var btn = $("pay-" + provider);
+      btn.disabled = true;
+      btn.textContent = t("wallet.opening");
+      api("/billing/wallet/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ provider: provider, tier: checkoutPlan.tier, interval: checkoutPlan.interval, email: email })
+      }).then(function (res) {
+        // The wallet sends the buyer back to thank-you.html?wallet=1, which finds the order here.
+        try { sessionStorage.setItem("crmscoring_wallet_order", res.order_id); } catch (e) {}
+        var form = document.createElement("form");
+        form.method = "POST";
+        form.action = res.url;
+        Object.keys(res.fields).forEach(function (name) {
+          var input = document.createElement("input");
+          input.type = "hidden"; input.name = name; input.value = res.fields[name];
+          form.appendChild(input);
+        });
+        document.body.appendChild(form);
+        form.submit();
+      }, function (err) {
+        btn.disabled = false;
+        btn.textContent = provider === "idram" ? "Idram" : "Telcell";
+        formError(err.message);
+      });
+    }
+    // Bank transfer: the server issues an invoice; invoice.html shows it.
+    function payByTransfer() {
+      if (!checkoutPlan) return;
+      formError("");
+      var company = $("transfer-company").value.trim();
+      var email = $("transfer-email").value.trim();
+      if (!company || !email || !$("transfer-email").checkValidity()) { formError(t("transfer.need")); return; }
+      $("transfer-pay").disabled = true;
+      $("transfer-pay").textContent = t("transfer.working");
+      api("/billing/transfer/invoice", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tier: checkoutPlan.tier, interval: checkoutPlan.interval, company: company, email: email })
+      }).then(function (invoice) {
+        window.location.href = "invoice.html?ref=" + encodeURIComponent(invoice.reference);
+      }, function (err) {
+        $("transfer-pay").disabled = false;
+        $("transfer-pay").textContent = t("transfer.pay");
         formError(err.message);
       });
     }
@@ -922,6 +1072,8 @@
       $("checkout-cancel").hidden = false;
       $("bank-checkout").hidden = true;
       $("card-checkout").hidden = true;
+      $("transfer-checkout").hidden = true;
+      $("wallet-checkout").hidden = true;
       $("bank-transfer").hidden = true;
       formError(t("bank.failed"));
     }

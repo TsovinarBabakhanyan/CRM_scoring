@@ -7,6 +7,7 @@ os.environ["HOSTED_MODE"] = "false"
 # Never reach a real Stripe account from tests, whatever .env holds.
 os.environ["STRIPE_SECRET_KEY"] = ""
 os.environ["STRIPE_WEBHOOK_SECRET"] = ""
+os.environ["BANK_RENEWAL_INTERVAL"] = "0"  # tests call the renewal run directly
 
 import pytest  # noqa: E402
 

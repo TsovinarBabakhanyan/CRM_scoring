@@ -1,3 +1,5 @@
+import asyncio
+import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -10,6 +12,7 @@ from loguru import logger
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
+from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from . import storage
@@ -19,7 +22,7 @@ from .i18n import request_lang, translate
 from .licensing import LicenseState, check_license, trial_uploads_left, verify_license, workspace_uploads_left
 from .logging_config import configure_logging
 from .middleware import SecurityHeadersMiddleware, limiter
-from .routers import accounts, actions, billing, churn, leads
+from .routers import accounts, actions, bank_transfer, billing, churn, leads, telegram, wallets
 
 configure_logging()
 
@@ -30,6 +33,20 @@ configure_logging()
 FRONTEND_DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
 
 
+# How often saved bank cards are checked for renewal (seconds); 0 turns it off.
+BANK_RENEWAL_INTERVAL = int(os.getenv("BANK_RENEWAL_INTERVAL", "3600"))
+
+
+async def _bank_renewal_loop() -> None:
+    """Charges bank card subscriptions whose period has ended, every hour."""
+    while True:
+        try:
+            await run_in_threadpool(billing.renew_due_bank_subscriptions)
+        except Exception as exc:  # noqa: BLE001 - keep the loop alive
+            logger.exception("Bank renewal run failed: {}", exc)
+        await asyncio.sleep(BANK_RENEWAL_INTERVAL)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     license_info = verify_license()
@@ -37,7 +54,14 @@ async def lifespan(app: FastAPI):
         logger.info("Licensed to {} ({} plan)", license_info.customer_email, license_info.plan)
     else:
         logger.info("No valid LICENSE_KEY set — running in trial mode.")
+    renewals = asyncio.create_task(_bank_renewal_loop()) if BANK_RENEWAL_INTERVAL > 0 else None
+    # Point the Telegram bot at this server (no-op without TELEGRAM_BOT_TOKEN).
+    from .services import telegram_bot
+
+    asyncio.get_running_loop().run_in_executor(None, telegram_bot.register_webhook)
     yield
+    if renewals:
+        renewals.cancel()
 
 
 app = FastAPI(title="AI Lead Generation & Scoring Agent", lifespan=lifespan)
@@ -66,8 +90,8 @@ app.add_middleware(
     # Every route in this app is GET or POST -- see routers/*.py.
     allow_methods=["GET", "POST"],
     # Authorization: tenant API key. Content-Type: JSON bodies + multipart
-    # uploads.
-    allow_headers=["Authorization", "Content-Type"],
+    # uploads. X-Admin-Token: the seller's admin page (docs/admin.html).
+    allow_headers=["Authorization", "Content-Type", "X-Admin-Token"],
     # Browsers hide all response headers from JS by default except a small
     # built-in safelist -- these carry the trial upload cap so the frontend
     # can tell the user why their file got truncated.
@@ -80,6 +104,9 @@ app.include_router(leads.router)
 app.include_router(actions.router)
 app.include_router(actions.alerts_router)
 app.include_router(billing.router)
+app.include_router(bank_transfer.router)
+app.include_router(wallets.router)
+app.include_router(telegram.router)
 app.include_router(churn.router)
 app.include_router(accounts.router)
 
