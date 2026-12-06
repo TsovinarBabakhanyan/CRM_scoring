@@ -163,7 +163,35 @@
     var bankOrderId = params.get("bank") ? params.get("orderId") : null;
     var sessionId = params.get("session_id") || bankOrderId;
     var confirmPath = bankOrderId ? "/billing/bank/order/" : "/billing/session/";
-    if (sessionId) {
+    // Idram / Telcell send the buyer back with ?wallet=1 (the order id is
+    // remembered from checkout); the key appears once the wallet's
+    // confirmation reaches the server, usually within seconds.
+    var walletOrder = null;
+    if (params.get("wallet")) {
+      walletOrder = /^W[0-9A-F]{20}$/.test(params.get("wallet")) ? params.get("wallet") : null;
+      if (!walletOrder) { try { walletOrder = sessionStorage.getItem("crmscoring_wallet_order"); } catch (e) {} }
+      if (!walletOrder) walletOrder = params.get("EDP_BILL_NO");
+    }
+    if (walletOrder) {
+      message.textContent = crmLang.t("ty.confirming");
+      var tries = 0;
+      (function poll() {
+        fetch(API_BASE + "/billing/wallet/order/" + encodeURIComponent(walletOrder), { headers: { "Accept-Language": crmLang.lang } })
+          .then(function (res) { return res.json().then(function (body) { if (!res.ok) throw new Error(body.detail || crmLang.t("ty.errConfirm")); return body; }); })
+          .then(function (result) {
+            if (result.status === "ok" && result.license_key) {
+              message.textContent = crmLang.t("ty.keyEmailed", { email: result.email });
+              keyEl.textContent = result.license_key;
+              keyEl.hidden = false;
+              try { sessionStorage.removeItem("crmscoring_wallet_order"); } catch (e) {}
+            } else if (++tries < 40) {
+              setTimeout(poll, 3000);
+            } else {
+              message.textContent = crmLang.t("ty.onItsWay");
+            }
+          }, function (err) { message.textContent = err.message + " " + crmLang.t("ty.ifCharged"); });
+      })();
+    } else if (sessionId) {
       message.textContent = crmLang.t("ty.confirming");
       fetch(API_BASE + confirmPath + encodeURIComponent(sessionId), { headers: { "Accept-Language": crmLang.lang } }).then(function (res) {
         return res.json().catch(function () { return {}; }).then(function (body) {

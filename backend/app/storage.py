@@ -93,6 +93,13 @@ _BANK_TRANSFERS_TABLE_DDL = (
     "billing_interval TEXT NOT NULL, amount TEXT NOT NULL, currency TEXT NOT NULL, status TEXT NOT NULL, "
     f"created_at {_REAL} NOT NULL, due_at {_REAL} NOT NULL, paid_at {_REAL})"
 )
+# Idram / Telcell payments. status: pending | paid.
+_WALLET_ORDERS_TABLE_DDL = (
+    "CREATE TABLE IF NOT EXISTS wallet_orders ("
+    "id TEXT PRIMARY KEY, provider TEXT NOT NULL, email TEXT NOT NULL, tier TEXT NOT NULL, "
+    "billing_interval TEXT NOT NULL, amount_amd INTEGER NOT NULL, status TEXT NOT NULL, provider_tx TEXT, "
+    f"created_at {_REAL} NOT NULL, paid_at {_REAL})"
+)
 _UPSERT_LEAD_SQL = (
     "INSERT INTO leads (id, tenant_id, domain, combined_score, data) VALUES (?, ?, ?, ?, ?) "
     "ON CONFLICT (id) DO UPDATE SET tenant_id = EXCLUDED.tenant_id, domain = EXCLUDED.domain, "
@@ -159,6 +166,7 @@ def _connect():
     conn.execute(_PASSWORD_RESETS_TABLE_DDL)
     conn.execute(_BANK_SUBSCRIPTIONS_TABLE_DDL)
     conn.execute(_BANK_TRANSFERS_TABLE_DDL)
+    conn.execute(_WALLET_ORDERS_TABLE_DDL)
     conn.execute(
         "CREATE TABLE IF NOT EXISTS app_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)"
     )
@@ -603,6 +611,41 @@ def set_bank_transfer_status(transfer_id: str, status: str, *, only_if: str = "p
         cur = _conn.execute(
             "UPDATE bank_transfers SET status = ?, paid_at = ? WHERE id = ? AND status = ?",
             (status, time.time() if status == "paid" else None, transfer_id, only_if),
+        )
+    return cur.rowcount == 1
+
+
+_WALLET_COLUMNS = (
+    "id", "provider", "email", "tier", "billing_interval", "amount_amd", "status", "provider_tx",
+    "created_at", "paid_at",
+)
+
+
+def create_wallet_order(*, provider: str, email: str, tier: str, interval: str, amount_amd: int) -> dict:
+    # Digits and letters only: it travels as Idram's bill number / Telcell's issuer_id.
+    order_id = "W" + secrets.token_hex(10).upper()
+    with _lock, _conn:
+        _conn.execute(
+            f"INSERT INTO wallet_orders ({', '.join(_WALLET_COLUMNS)}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (order_id, provider, email, tier, interval, amount_amd, "pending", None, time.time(), None),
+        )
+    return get_wallet_order(order_id)
+
+
+def get_wallet_order(order_id: str) -> dict | None:
+    with _lock:
+        row = _conn.execute(
+            f"SELECT {', '.join(_WALLET_COLUMNS)} FROM wallet_orders WHERE id = ?", (order_id,)
+        ).fetchone()
+    return dict(zip(_WALLET_COLUMNS, row)) if row else None
+
+
+def mark_wallet_order_paid(order_id: str, provider_tx: str) -> bool:
+    """True only for the call that moved it from pending (a repeated callback is a no-op)."""
+    with _lock, _conn:
+        cur = _conn.execute(
+            "UPDATE wallet_orders SET status = 'paid', provider_tx = ?, paid_at = ? WHERE id = ? AND status = 'pending'",
+            (provider_tx, time.time(), order_id),
         )
     return cur.rowcount == 1
 

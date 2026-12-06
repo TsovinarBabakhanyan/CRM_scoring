@@ -250,12 +250,24 @@ class BankCheckoutRequest(CheckoutRequest):
     renew: bool = False
 
 
+def _wallets_available() -> dict:
+    from .wallets import amount_amd, available
+
+    wallets = available()
+    return {
+        "idram_available": wallets["idram"],
+        "telcell_available": wallets["telcell"],
+        "prices_amd": {f"{t}_{i}": amount_amd(t, i) for t, i in _prices()} if any(wallets.values()) else None,
+    }
+
+
 @router.get("/config")
 def billing_config():
     return {
         "checkout_available": _configured(),
         "bank_card_available": _bank_configured(),
         "bank_transfer_available": bool(_config.BANK_TRANSFER_DETAILS),
+        **_wallets_available(),
         "currency": BILLING_CURRENCY,
         "environment": "live" if STRIPE_SECRET_KEY.startswith(("sk_live_", "rk_live_")) else "test",
         "price_monthly": PRICE_PRO_MONTHLY or None,

@@ -148,6 +148,21 @@ ARCA_USERNAME = os.getenv("ARCA_USERNAME", "").strip()
 ARCA_PASSWORD = os.getenv("ARCA_PASSWORD", "").strip()
 ARCA_MODE = os.getenv("ARCA_MODE", "live").strip().lower()
 ARCA_GATEWAY_URL = os.getenv("ARCA_GATEWAY_URL", "").strip()
+# Armenian wallets (one payment per period, in AMD). Idram: the merchant's
+# IdramID (EDP_REC_ACCOUNT) and secret key from Idram. Telcell Wallet: the
+# shop id ("issuer") and shop key from Telcell. In Idram's and Telcell's
+# merchant settings, set the result/callback URL to
+#   <backend>/api/billing/wallet/idram/result  (resp. .../telcell/result)
+# and the success page to <website>/thank-you.html?wallet=1.
+IDRAM_ACCOUNT = os.getenv("IDRAM_ACCOUNT", "").strip()
+IDRAM_SECRET_KEY = os.getenv("IDRAM_SECRET_KEY", "").strip()
+IDRAM_PAYMENT_URL = os.getenv("IDRAM_PAYMENT_URL", "https://banking.idram.am/Payment/GetPayment").strip()
+TELCELL_SHOP_ID = os.getenv("TELCELL_SHOP_ID", "").strip()
+TELCELL_SHOP_KEY = os.getenv("TELCELL_SHOP_KEY", "").strip()
+TELCELL_PAYMENT_URL = os.getenv("TELCELL_PAYMENT_URL", "https://telcellmoney.am/invoices").strip()
+# Wallets charge in dram: prices are converted at this rate (rounded up to
+# the next 100 AMD) unless BILLING_CURRENCY is already AMD.
+AMD_PER_USD = os.getenv("AMD_PER_USD", "390").strip()
 # Pay by bank transfer: the website issues an invoice showing these account
 # details (several lines -- beneficiary, account/IBAN, bank, SWIFT; "\n" may
 # be written as a literal backslash-n in the dashboard). Empty = not offered.

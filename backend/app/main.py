@@ -22,7 +22,7 @@ from .i18n import request_lang, translate
 from .licensing import LicenseState, check_license, trial_uploads_left, verify_license, workspace_uploads_left
 from .logging_config import configure_logging
 from .middleware import SecurityHeadersMiddleware, limiter
-from .routers import accounts, actions, bank_transfer, billing, churn, leads
+from .routers import accounts, actions, bank_transfer, billing, churn, leads, wallets
 
 configure_logging()
 
@@ -101,6 +101,7 @@ app.include_router(actions.router)
 app.include_router(actions.alerts_router)
 app.include_router(billing.router)
 app.include_router(bank_transfer.router)
+app.include_router(wallets.router)
 app.include_router(churn.router)
 app.include_router(accounts.router)
 
