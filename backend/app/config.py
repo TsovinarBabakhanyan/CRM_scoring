@@ -148,6 +148,41 @@ ARCA_USERNAME = os.getenv("ARCA_USERNAME", "").strip()
 ARCA_PASSWORD = os.getenv("ARCA_PASSWORD", "").strip()
 ARCA_MODE = os.getenv("ARCA_MODE", "live").strip().lower()
 ARCA_GATEWAY_URL = os.getenv("ARCA_GATEWAY_URL", "").strip()
+# Armenian wallets (one payment per period, in AMD). Idram: the merchant's
+# IdramID (EDP_REC_ACCOUNT) and secret key from Idram. Telcell Wallet: the
+# shop id ("issuer") and shop key from Telcell. In Idram's and Telcell's
+# merchant settings, set the result/callback URL to
+#   <backend>/api/billing/wallet/idram/result  (resp. .../telcell/result)
+# and the success page to <website>/thank-you.html?wallet=1.
+IDRAM_ACCOUNT = os.getenv("IDRAM_ACCOUNT", "").strip()
+IDRAM_SECRET_KEY = os.getenv("IDRAM_SECRET_KEY", "").strip()
+IDRAM_PAYMENT_URL = os.getenv("IDRAM_PAYMENT_URL", "https://banking.idram.am/Payment/GetPayment").strip()
+TELCELL_SHOP_ID = os.getenv("TELCELL_SHOP_ID", "").strip()
+TELCELL_SHOP_KEY = os.getenv("TELCELL_SHOP_KEY", "").strip()
+TELCELL_PAYMENT_URL = os.getenv("TELCELL_PAYMENT_URL", "https://telcellmoney.am/invoices").strip()
+# Wallets charge in dram: prices are converted at this rate (rounded up to
+# the next 100 AMD) unless BILLING_CURRENCY is already AMD.
+AMD_PER_USD = os.getenv("AMD_PER_USD", "390").strip()
+# Telegram bot (services/telegram_bot.py): the token from @BotFather; the
+# seller's own chat id (send /myid to the bot) gets payment notices and
+# buyers' questions. The webhook is registered on startup at
+# APP_BASE_URL/api/telegram/webhook unless TELEGRAM_WEBHOOK_URL says otherwise.
+TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
+TELEGRAM_ADMIN_CHAT_ID = os.getenv("TELEGRAM_ADMIN_CHAT_ID", "").strip()
+TELEGRAM_WEBHOOK_URL = os.getenv("TELEGRAM_WEBHOOK_URL", "").strip()
+TELEGRAM_WEBHOOK_SECRET = os.getenv("TELEGRAM_WEBHOOK_SECRET", "").strip()
+TELEGRAM_BOT_NAME = os.getenv("TELEGRAM_BOT_NAME", "CRM Scoring").strip()
+# Pay by bank transfer: the website issues an invoice showing these account
+# details (several lines -- beneficiary, account/IBAN, bank, SWIFT; "\n" may
+# be written as a literal backslash-n in the dashboard). Empty = not offered.
+BANK_TRANSFER_DETAILS = os.getenv("BANK_TRANSFER_DETAILS", "").replace("\\n", "\n").strip()
+# Seller's name/address printed at the top of the invoice (optional).
+BANK_TRANSFER_SELLER = os.getenv("BANK_TRANSFER_SELLER", "").replace("\\n", "\n").strip()
+# Days the buyer has to pay an invoice.
+BANK_TRANSFER_DUE_DAYS = int(os.getenv("BANK_TRANSFER_DUE_DAYS", "14"))
+# Long random password for the seller's admin page (admin.html), where
+# transfers that have arrived are marked as paid. Empty = admin API off.
+ADMIN_TOKEN = os.getenv("ADMIN_TOKEN", "").strip()
 # Prices are decimal amounts in BILLING_CURRENCY. The matching Stripe price
 # is created on the first sale of each plan (found again by a lookup key that
 # includes the amount), so changing an amount only affects new subscriptions.

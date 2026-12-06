@@ -52,6 +52,24 @@ services:
         sync: false
       - key: ARCA_PASSWORD
         sync: false
+      - key: BANK_TRANSFER_DETAILS
+        sync: false
+      - key: BANK_TRANSFER_SELLER
+        sync: false
+      - key: ADMIN_TOKEN
+        sync: false
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_ADMIN_CHAT_ID
+        sync: false
+      - key: IDRAM_ACCOUNT
+        sync: false
+      - key: IDRAM_SECRET_KEY
+        sync: false
+      - key: TELCELL_SHOP_ID
+        sync: false
+      - key: TELCELL_SHOP_KEY
+        sync: false
       - key: ARCA_GATEWAY_URL
         sync: false
       - key: BILLING_CURRENCY

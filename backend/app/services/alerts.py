@@ -12,6 +12,7 @@ from slack_sdk.errors import SlackApiError
 from ..config import SLACK_BOT_TOKEN, SLACK_CHANNEL_ID
 from ..models import Alert, ScoredLead
 from .. import storage
+from . import telegram_bot
 
 _slack_preflight_done = False
 
@@ -86,4 +87,5 @@ def maybe_alert(tenant_id: str, lead: ScoredLead) -> Alert | None:
         logger.info("Slack alert (stub): {}", message)
 
     storage.add_alert(tenant_id, alert)
+    telegram_bot.hot_lead(tenant_id, lead)
     return alert

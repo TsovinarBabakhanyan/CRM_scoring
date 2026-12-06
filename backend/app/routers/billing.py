@@ -30,6 +30,7 @@ from loguru import logger
 from pydantic import BaseModel, EmailStr
 from starlette.concurrency import run_in_threadpool
 
+from .. import config as _config
 from .. import storage
 from ..auth import get_current_tenant, get_optional_tenant
 from ..config import (
@@ -53,6 +54,7 @@ from ..config import (
     STRIPE_WEBHOOK_SECRET,
 )
 from ..middleware import limiter
+from ..services import telegram_bot
 from ..services.license_email import send_license_email
 from ..i18n import request_lang
 from ..services.arca_billing import ArcaBilling, order_created_at
@@ -170,6 +172,7 @@ def _issue_and_deliver(email: str, interval: str, tier: str, transaction_id: str
             + "\n"
         )
     emailed = "@" in email and send_license_email(email, license_key, interval)
+    telegram_bot.license_issued(email, tier, interval, transaction_id, license_key)
     logger.info(
         "Issued license for {} ({}){}",
         email,
@@ -249,11 +252,24 @@ class BankCheckoutRequest(CheckoutRequest):
     renew: bool = False
 
 
+def _wallets_available() -> dict:
+    from .wallets import amount_amd, available
+
+    wallets = available()
+    return {
+        "idram_available": wallets["idram"],
+        "telcell_available": wallets["telcell"],
+        "prices_amd": {f"{t}_{i}": amount_amd(t, i) for t, i in _prices()} if any(wallets.values()) else None,
+    }
+
+
 @router.get("/config")
 def billing_config():
     return {
         "checkout_available": _configured(),
         "bank_card_available": _bank_configured(),
+        "bank_transfer_available": bool(_config.BANK_TRANSFER_DETAILS),
+        **_wallets_available(),
         "currency": BILLING_CURRENCY,
         "environment": "live" if STRIPE_SECRET_KEY.startswith(("sk_live_", "rk_live_")) else "test",
         "price_monthly": PRICE_PRO_MONTHLY or None,

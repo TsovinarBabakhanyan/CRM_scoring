@@ -18,6 +18,7 @@ just because a field was added there.
 """
 
 import hashlib
+import json
 import secrets
 import time
 from dataclasses import dataclass
@@ -85,6 +86,32 @@ _BANK_SUBSCRIPTIONS_TABLE_DDL = (
     f"period_end {_REAL} NOT NULL, status TEXT NOT NULL, failures INTEGER NOT NULL DEFAULT 0, "
     f"next_attempt {_REAL} NOT NULL, created_at {_REAL} NOT NULL)"
 )
+# Invoices paid by bank transfer. id is the reference the buyer writes on
+# the transfer (CRM-XXXX-XXXX). status: pending | paid | cancelled.
+_BANK_TRANSFERS_TABLE_DDL = (
+    "CREATE TABLE IF NOT EXISTS bank_transfers ("
+    "id TEXT PRIMARY KEY, company TEXT NOT NULL, email TEXT NOT NULL, tier TEXT NOT NULL, "
+    "billing_interval TEXT NOT NULL, amount TEXT NOT NULL, currency TEXT NOT NULL, status TEXT NOT NULL, "
+    f"created_at {_REAL} NOT NULL, due_at {_REAL} NOT NULL, paid_at {_REAL})"
+)
+# Idram / Telcell payments. status: pending | paid.
+_WALLET_ORDERS_TABLE_DDL = (
+    "CREATE TABLE IF NOT EXISTS wallet_orders ("
+    "id TEXT PRIMARY KEY, provider TEXT NOT NULL, email TEXT NOT NULL, tier TEXT NOT NULL, "
+    "billing_interval TEXT NOT NULL, amount_amd INTEGER NOT NULL, status TEXT NOT NULL, provider_tx TEXT, "
+    f"created_at {_REAL} NOT NULL, paid_at {_REAL})"
+)
+# Telegram bot: one row per chat (language, conversation state, the
+# workspace it gets hot-lead alerts for), and which chat started which
+# payment, so the license key is sent back there.
+_TELEGRAM_CHATS_TABLE_DDL = (
+    "CREATE TABLE IF NOT EXISTS telegram_chats ("
+    "chat_id TEXT PRIMARY KEY, lang TEXT NOT NULL, state TEXT NOT NULL, data TEXT NOT NULL, "
+    f"tenant_id TEXT, updated_at {_REAL} NOT NULL)"
+)
+_TELEGRAM_ORDERS_TABLE_DDL = (
+    f"CREATE TABLE IF NOT EXISTS telegram_orders (ref TEXT PRIMARY KEY, chat_id TEXT NOT NULL, created_at {_REAL} NOT NULL)"
+)
 _UPSERT_LEAD_SQL = (
     "INSERT INTO leads (id, tenant_id, domain, combined_score, data) VALUES (?, ?, ?, ?, ?) "
     "ON CONFLICT (id) DO UPDATE SET tenant_id = EXCLUDED.tenant_id, domain = EXCLUDED.domain, "
@@ -150,6 +177,10 @@ def _connect():
     )
     conn.execute(_PASSWORD_RESETS_TABLE_DDL)
     conn.execute(_BANK_SUBSCRIPTIONS_TABLE_DDL)
+    conn.execute(_BANK_TRANSFERS_TABLE_DDL)
+    conn.execute(_WALLET_ORDERS_TABLE_DDL)
+    conn.execute(_TELEGRAM_CHATS_TABLE_DDL)
+    conn.execute(_TELEGRAM_ORDERS_TABLE_DDL)
     conn.execute(
         "CREATE TABLE IF NOT EXISTS app_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)"
     )
@@ -540,6 +571,139 @@ def update_bank_subscription(sub_id: str, **fields) -> None:
             f"UPDATE bank_subscriptions SET {', '.join(f'{k} = ?' for k in fields)} WHERE id = ?",
             (*fields.values(), sub_id),
         )
+
+
+_TRANSFER_COLUMNS = (
+    "id", "company", "email", "tier", "billing_interval", "amount", "currency", "status",
+    "created_at", "due_at", "paid_at",
+)
+# No 0/O/1/I, so a reference read out over the phone or retyped stays right.
+_REF_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+
+
+def _transfer(row) -> dict | None:
+    return dict(zip(_TRANSFER_COLUMNS, row)) if row else None
+
+
+def create_bank_transfer(
+    *, company: str, email: str, tier: str, interval: str, amount: str, currency: str, due_at: float,
+) -> dict:
+    ref = "".join(secrets.choice(_REF_ALPHABET) for _ in range(8))
+    transfer_id = f"CRM-{ref[:4]}-{ref[4:]}"
+    with _lock, _conn:
+        _conn.execute(
+            f"INSERT INTO bank_transfers ({', '.join(_TRANSFER_COLUMNS)}) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (transfer_id, company, email, tier, interval, amount, currency, "pending", time.time(), due_at, None),
+        )
+    return get_bank_transfer(transfer_id)
+
+
+def get_bank_transfer(transfer_id: str) -> dict | None:
+    with _lock:
+        row = _conn.execute(
+            f"SELECT {', '.join(_TRANSFER_COLUMNS)} FROM bank_transfers WHERE id = ?", (transfer_id,)
+        ).fetchone()
+    return _transfer(row)
+
+
+def list_bank_transfers(limit: int = 200) -> list[dict]:
+    """Newest first; pending ones before the rest."""
+    with _lock:
+        rows = _conn.execute(
+            f"SELECT {', '.join(_TRANSFER_COLUMNS)} FROM bank_transfers "
+            "ORDER BY CASE status WHEN 'pending' THEN 0 ELSE 1 END, created_at DESC LIMIT ?",
+            (limit,),
+        ).fetchall()
+    return [_transfer(row) for row in rows]
+
+
+def set_bank_transfer_status(transfer_id: str, status: str, *, only_if: str = "pending") -> bool:
+    """Moves an invoice on from only_if; False if it wasn't in that state
+    (so marking it paid twice can't issue two keys)."""
+    with _lock, _conn:
+        cur = _conn.execute(
+            "UPDATE bank_transfers SET status = ?, paid_at = ? WHERE id = ? AND status = ?",
+            (status, time.time() if status == "paid" else None, transfer_id, only_if),
+        )
+    return cur.rowcount == 1
+
+
+_WALLET_COLUMNS = (
+    "id", "provider", "email", "tier", "billing_interval", "amount_amd", "status", "provider_tx",
+    "created_at", "paid_at",
+)
+
+
+def create_wallet_order(*, provider: str, email: str, tier: str, interval: str, amount_amd: int) -> dict:
+    # Digits and letters only: it travels as Idram's bill number / Telcell's issuer_id.
+    order_id = "W" + secrets.token_hex(10).upper()
+    with _lock, _conn:
+        _conn.execute(
+            f"INSERT INTO wallet_orders ({', '.join(_WALLET_COLUMNS)}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (order_id, provider, email, tier, interval, amount_amd, "pending", None, time.time(), None),
+        )
+    return get_wallet_order(order_id)
+
+
+def get_wallet_order(order_id: str) -> dict | None:
+    with _lock:
+        row = _conn.execute(
+            f"SELECT {', '.join(_WALLET_COLUMNS)} FROM wallet_orders WHERE id = ?", (order_id,)
+        ).fetchone()
+    return dict(zip(_WALLET_COLUMNS, row)) if row else None
+
+
+def mark_wallet_order_paid(order_id: str, provider_tx: str) -> bool:
+    """True only for the call that moved it from pending (a repeated callback is a no-op)."""
+    with _lock, _conn:
+        cur = _conn.execute(
+            "UPDATE wallet_orders SET status = 'paid', provider_tx = ?, paid_at = ? WHERE id = ? AND status = 'pending'",
+            (provider_tx, time.time(), order_id),
+        )
+    return cur.rowcount == 1
+
+
+def get_telegram_chat(chat_id: str) -> dict | None:
+    with _lock:
+        row = _conn.execute(
+            "SELECT chat_id, lang, state, data, tenant_id FROM telegram_chats WHERE chat_id = ?", (chat_id,)
+        ).fetchone()
+    if not row:
+        return None
+    return {"chat_id": row[0], "lang": row[1], "state": row[2], "data": json.loads(row[3]), "tenant_id": row[4]}
+
+
+def save_telegram_chat(chat_id: str, *, lang: str, state: str, data: dict, tenant_id: str | None) -> None:
+    with _lock, _conn:
+        updated = _conn.execute(
+            "UPDATE telegram_chats SET lang = ?, state = ?, data = ?, tenant_id = ?, updated_at = ? WHERE chat_id = ?",
+            (lang, state, json.dumps(data), tenant_id, time.time(), chat_id),
+        ).rowcount
+        if not updated:
+            _conn.execute(
+                "INSERT INTO telegram_chats (chat_id, lang, state, data, tenant_id, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+                (chat_id, lang, state, json.dumps(data), tenant_id, time.time()),
+            )
+
+
+def telegram_chats_for_tenant(tenant_id: str) -> list[tuple[str, str]]:
+    """(chat id, language) of every chat getting this workspace's hot-lead alerts."""
+    with _lock:
+        rows = _conn.execute("SELECT chat_id, lang FROM telegram_chats WHERE tenant_id = ?", (tenant_id,)).fetchall()
+    return [(r[0], r[1]) for r in rows]
+
+
+def link_telegram_order(ref: str, chat_id: str) -> None:
+    with _lock, _conn:
+        _conn.execute("DELETE FROM telegram_orders WHERE ref = ?", (ref,))
+        _conn.execute("INSERT INTO telegram_orders (ref, chat_id, created_at) VALUES (?, ?, ?)", (ref, chat_id, time.time()))
+
+
+def telegram_chat_for_order(ref: str) -> str | None:
+    with _lock:
+        row = _conn.execute("SELECT chat_id FROM telegram_orders WHERE ref = ?", (ref,)).fetchone()
+    return row[0] if row else None
 
 
 def _reset_for_tests(path: str) -> None:
