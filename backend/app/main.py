@@ -22,7 +22,7 @@ from .i18n import request_lang, translate
 from .licensing import LicenseState, check_license, trial_uploads_left, verify_license, workspace_uploads_left
 from .logging_config import configure_logging
 from .middleware import SecurityHeadersMiddleware, limiter
-from .routers import accounts, actions, bank_transfer, billing, churn, leads, wallets
+from .routers import accounts, actions, bank_transfer, billing, churn, leads, telegram, wallets
 
 configure_logging()
 
@@ -55,6 +55,10 @@ async def lifespan(app: FastAPI):
     else:
         logger.info("No valid LICENSE_KEY set — running in trial mode.")
     renewals = asyncio.create_task(_bank_renewal_loop()) if BANK_RENEWAL_INTERVAL > 0 else None
+    # Point the Telegram bot at this server (no-op without TELEGRAM_BOT_TOKEN).
+    from .services import telegram_bot
+
+    asyncio.get_running_loop().run_in_executor(None, telegram_bot.register_webhook)
     yield
     if renewals:
         renewals.cancel()
@@ -102,6 +106,7 @@ app.include_router(actions.alerts_router)
 app.include_router(billing.router)
 app.include_router(bank_transfer.router)
 app.include_router(wallets.router)
+app.include_router(telegram.router)
 app.include_router(churn.router)
 app.include_router(accounts.router)
 

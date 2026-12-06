@@ -5,6 +5,7 @@ Disallow: /thank-you.html
 Disallow: /cancel.html
 Disallow: /invoice.html
 Disallow: /admin.html
+Disallow: /pay.html
 Disallow: /login.html
 
 Sitemap: https://www.crmscoring.com/sitemap.xml

@@ -54,6 +54,7 @@ from ..config import (
     STRIPE_WEBHOOK_SECRET,
 )
 from ..middleware import limiter
+from ..services import telegram_bot
 from ..services.license_email import send_license_email
 from ..i18n import request_lang
 from ..services.arca_billing import ArcaBilling, order_created_at
@@ -171,6 +172,7 @@ def _issue_and_deliver(email: str, interval: str, tier: str, transaction_id: str
             + "\n"
         )
     emailed = "@" in email and send_license_email(email, license_key, interval)
+    telegram_bot.license_issued(email, tier, interval, transaction_id, license_key)
     logger.info(
         "Issued license for {} ({}){}",
         email,

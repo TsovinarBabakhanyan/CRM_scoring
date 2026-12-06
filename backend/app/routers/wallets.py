@@ -73,19 +73,36 @@ def wallet_checkout(request: Request, payload: WalletCheckoutRequest):
         provider=payload.provider, email=str(payload.email), tier=payload.tier,
         interval=payload.interval, amount_amd=amount,
     )
-    description = f"{billing._PRODUCT_NAMES[payload.tier]} ({payload.interval})"
-    lang = request_lang(request)
-    if payload.provider == "idram":
-        form = wallets.idram_form(
-            account=config.IDRAM_ACCOUNT, url=config.IDRAM_PAYMENT_URL, bill_no=order["id"],
-            amount_amd=amount, description=description, email=order["email"], lang=lang,
-        )
-    else:
-        form = wallets.telcell_form(
-            shop_id=config.TELCELL_SHOP_ID, shop_key=config.TELCELL_SHOP_KEY, url=config.TELCELL_PAYMENT_URL,
-            order_id=order["id"], amount_amd=amount, description=description, lang=lang,
-        )
+    form = _payment_form(order, request_lang(request))
     return {"order_id": order["id"], "amount_amd": amount, **form}
+
+
+def _payment_form(order: dict, lang: str) -> dict:
+    description = f"{billing._PRODUCT_NAMES[order['tier']]} ({order['billing_interval']})"
+    if order["provider"] == "idram":
+        return wallets.idram_form(
+            account=config.IDRAM_ACCOUNT, url=config.IDRAM_PAYMENT_URL, bill_no=order["id"],
+            amount_amd=order["amount_amd"], description=description, email=order["email"], lang=lang,
+        )
+    return wallets.telcell_form(
+        shop_id=config.TELCELL_SHOP_ID, shop_key=config.TELCELL_SHOP_KEY, url=config.TELCELL_PAYMENT_URL,
+        order_id=order["id"], amount_amd=order["amount_amd"], description=description, lang=lang,
+    )
+
+
+@router.get("/order/{order_id}/form")
+@limiter.limit("30/minute")
+def wallet_order_form(request: Request, order_id: str = PathParam(pattern=_ORDER_ID)):
+    """The payment form for an order started elsewhere (the Telegram bot's
+    link opens pay.html, which posts this)."""
+    order = storage.get_wallet_order(order_id)
+    if order is None:
+        raise HTTPException(status_code=404, detail="Order not found.")
+    if order["status"] != "pending":
+        raise HTTPException(status_code=409, detail="This order is already paid.")
+    if not available()[order["provider"]]:
+        raise HTTPException(status_code=503, detail=f"{order['provider'].capitalize()} isn't set up on this deployment.")
+    return {"order_id": order["id"], "amount_amd": order["amount_amd"], **_payment_form(order, request_lang(request))}
 
 
 def _fulfil(order: dict) -> dict:

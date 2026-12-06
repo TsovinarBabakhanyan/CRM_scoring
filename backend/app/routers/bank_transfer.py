@@ -26,6 +26,7 @@ from pydantic import BaseModel, EmailStr, Field
 from .. import config, storage
 from ..config import BILLING_CURRENCY, RATE_LIMIT_AUTH, STOREFRONT_URL
 from ..middleware import limiter
+from ..services import telegram_bot
 from ..services.license_email import send_plain_email
 from . import billing
 
@@ -72,21 +73,19 @@ class InvoiceRequest(BaseModel):
     email: EmailStr
 
 
-@router.post("/transfer/invoice")
-@limiter.limit(RATE_LIMIT_AUTH)
-def create_invoice(request: Request, payload: InvoiceRequest):
-    """Issues an invoice for one period of the plan, to be paid by bank transfer."""
+def issue_invoice(*, company: str, email: str, tier: str, interval: str) -> dict:
+    """Records an invoice for one period of the plan and emails it to the buyer."""
     if not _available():
         raise HTTPException(status_code=503, detail="Bank transfer isn't offered on this deployment.")
-    company = " ".join(payload.company.split())
+    company = " ".join(company.split())
     if not company:
         raise HTTPException(status_code=422, detail="Enter the company name.")
     transfer = storage.create_bank_transfer(
         company=company,
-        email=str(payload.email),
-        tier=payload.tier,
-        interval=payload.interval,
-        amount=billing._prices()[(payload.tier, payload.interval)],
+        email=email,
+        tier=tier,
+        interval=interval,
+        amount=billing._prices()[(tier, interval)],
         currency=BILLING_CURRENCY,
         due_at=time.time() + config.BANK_TRANSFER_DUE_DAYS * 86400,
     )
@@ -104,7 +103,15 @@ def create_invoice(request: Request, payload: InvoiceRequest):
         ),
     )
     logger.info("Bank transfer invoice {} for {} ({})", transfer["id"], company, invoice["product"])
+    telegram_bot.invoice_created(invoice)
     return invoice
+
+
+@router.post("/transfer/invoice")
+@limiter.limit(RATE_LIMIT_AUTH)
+def create_invoice(request: Request, payload: InvoiceRequest):
+    """Issues an invoice for one period of the plan, to be paid by bank transfer."""
+    return issue_invoice(company=payload.company, email=str(payload.email), tier=payload.tier, interval=payload.interval)
 
 
 @router.get("/transfer/invoice/{transfer_id}")
@@ -130,10 +137,9 @@ def list_transfers(request: Request):
     return {"transfers": [_public(t) for t in storage.list_bank_transfers()]}
 
 
-@router.post("/admin/transfers/{transfer_id}/paid", dependencies=[Depends(require_admin)])
-@limiter.limit(_ADMIN_RATE)
-def mark_paid(request: Request, transfer_id: str = PathParam(pattern=_REF)):
-    """The money has arrived: issue the license key and email it to the buyer."""
+def confirm_transfer(transfer_id: str) -> dict:
+    """The money has arrived: issue the license key and email it to the buyer.
+    Confirming again shows the same key."""
     transfer = storage.get_bank_transfer(transfer_id)
     if transfer is None:
         raise HTTPException(status_code=404, detail="Invoice not found.")
@@ -154,13 +160,23 @@ def mark_paid(request: Request, transfer_id: str = PathParam(pattern=_REF)):
     return {**_public(transfer), "license_key": result["license_key"]}
 
 
-@router.post("/admin/transfers/{transfer_id}/cancel", dependencies=[Depends(require_admin)])
-@limiter.limit(_ADMIN_RATE)
-def cancel_invoice(request: Request, transfer_id: str = PathParam(pattern=_REF)):
-    """An invoice that will never be paid (the buyer changed their mind)."""
+def cancel_transfer(transfer_id: str) -> dict:
     if not storage.set_bank_transfer_status(transfer_id, "cancelled"):
         transfer = storage.get_bank_transfer(transfer_id)
         if transfer is None:
             raise HTTPException(status_code=404, detail="Invoice not found.")
         raise HTTPException(status_code=409, detail=f"This invoice is already {transfer['status']}.")
     return _public(storage.get_bank_transfer(transfer_id))
+
+
+@router.post("/admin/transfers/{transfer_id}/paid", dependencies=[Depends(require_admin)])
+@limiter.limit(_ADMIN_RATE)
+def mark_paid(request: Request, transfer_id: str = PathParam(pattern=_REF)):
+    return confirm_transfer(transfer_id)
+
+
+@router.post("/admin/transfers/{transfer_id}/cancel", dependencies=[Depends(require_admin)])
+@limiter.limit(_ADMIN_RATE)
+def cancel_invoice(request: Request, transfer_id: str = PathParam(pattern=_REF)):
+    """An invoice that will never be paid (the buyer changed their mind)."""
+    return cancel_transfer(transfer_id)

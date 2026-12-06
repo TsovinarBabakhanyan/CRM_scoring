@@ -163,6 +163,15 @@ TELCELL_PAYMENT_URL = os.getenv("TELCELL_PAYMENT_URL", "https://telcellmoney.am/
 # Wallets charge in dram: prices are converted at this rate (rounded up to
 # the next 100 AMD) unless BILLING_CURRENCY is already AMD.
 AMD_PER_USD = os.getenv("AMD_PER_USD", "390").strip()
+# Telegram bot (services/telegram_bot.py): the token from @BotFather; the
+# seller's own chat id (send /myid to the bot) gets payment notices and
+# buyers' questions. The webhook is registered on startup at
+# APP_BASE_URL/api/telegram/webhook unless TELEGRAM_WEBHOOK_URL says otherwise.
+TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
+TELEGRAM_ADMIN_CHAT_ID = os.getenv("TELEGRAM_ADMIN_CHAT_ID", "").strip()
+TELEGRAM_WEBHOOK_URL = os.getenv("TELEGRAM_WEBHOOK_URL", "").strip()
+TELEGRAM_WEBHOOK_SECRET = os.getenv("TELEGRAM_WEBHOOK_SECRET", "").strip()
+TELEGRAM_BOT_NAME = os.getenv("TELEGRAM_BOT_NAME", "CRM Scoring").strip()
 # Pay by bank transfer: the website issues an invoice showing these account
 # details (several lines -- beneficiary, account/IBAN, bank, SWIFT; "\n" may
 # be written as a literal backslash-n in the dashboard). Empty = not offered.
