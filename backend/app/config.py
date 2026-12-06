@@ -166,7 +166,8 @@ AMD_PER_USD = os.getenv("AMD_PER_USD", "390").strip()
 # Telegram bot (services/telegram_bot.py): the token from @BotFather; the
 # seller's own chat id (send /myid to the bot) gets payment notices and
 # buyers' questions. The webhook is registered on startup at
-# APP_BASE_URL/api/telegram/webhook unless TELEGRAM_WEBHOOK_URL says otherwise.
+# this server's address (Render's RENDER_EXTERNAL_URL, else APP_BASE_URL) +
+# /api/telegram/webhook, unless TELEGRAM_WEBHOOK_URL says otherwise.
 TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
 TELEGRAM_ADMIN_CHAT_ID = os.getenv("TELEGRAM_ADMIN_CHAT_ID", "").strip()
 TELEGRAM_WEBHOOK_URL = os.getenv("TELEGRAM_WEBHOOK_URL", "").strip()

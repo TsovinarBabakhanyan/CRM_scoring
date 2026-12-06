@@ -16,6 +16,7 @@ Without TELEGRAM_BOT_TOKEN every function here quietly does nothing.
 """
 
 import hashlib
+import os
 import re
 from concurrent.futures import ThreadPoolExecutor
 
@@ -457,11 +458,21 @@ def handle_update(update: dict) -> None:
         logger.exception("Telegram update failed: {}", exc)
 
 
+def webhook_url() -> str:
+    """Where Telegram should send updates: this server. Render gives every
+    web service its own public address (RENDER_EXTERNAL_URL); APP_BASE_URL
+    may point at the marketing site instead, which can't take them."""
+    if config.TELEGRAM_WEBHOOK_URL:
+        return config.TELEGRAM_WEBHOOK_URL
+    base = os.getenv("RENDER_EXTERNAL_URL") or config.APP_BASE_URL
+    return f"{base.rstrip('/')}/api/telegram/webhook"
+
+
 def register_webhook() -> None:
     """Points the bot at this server and sets its command menu (on startup)."""
     if not enabled():
         return
-    url = config.TELEGRAM_WEBHOOK_URL or f"{config.APP_BASE_URL.rstrip('/')}/api/telegram/webhook"
+    url = webhook_url()
     if call("setWebhook", url=url, secret_token=webhook_secret(),
             allowed_updates=["message", "callback_query"]) is not None:
         logger.info("Telegram webhook set to {}", url)

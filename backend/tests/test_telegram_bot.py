@@ -176,3 +176,12 @@ def test_faq_answers(client, bot):
 def test_myid(client, bot):
     msg(client, "/myid")
     assert BUYER in sent_to(bot, BUYER)[-1]["text"]
+
+
+def test_webhook_goes_to_this_server_not_the_website(monkeypatch):
+    monkeypatch.setattr(config, "APP_BASE_URL", "https://crmscoring.com")
+    monkeypatch.setattr(config, "TELEGRAM_WEBHOOK_URL", "")
+    monkeypatch.setenv("RENDER_EXTERNAL_URL", "https://api-host.onrender.com")
+    assert telegram_bot.webhook_url() == "https://api-host.onrender.com/api/telegram/webhook"
+    monkeypatch.setattr(config, "TELEGRAM_WEBHOOK_URL", "https://custom.example/hook")
+    assert telegram_bot.webhook_url() == "https://custom.example/hook"
