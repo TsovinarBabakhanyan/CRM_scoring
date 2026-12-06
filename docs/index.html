@@ -231,12 +231,13 @@
   .checkout .link-btn { background: none; border: 0; padding: 0; font: inherit; font-size: 0.85rem; color: var(--text-muted); text-decoration: underline; cursor: pointer; }
   .checkout .fine { font-size: 0.8rem; color: var(--text-muted); margin: 4px 0 14px; }
   .checkout label { display: block; font-size: 0.82rem; font-weight: 600; color: var(--text-h); margin-bottom: 10px; }
-  .checkout input[type=email] {
+  .checkout input[type=email], .checkout input[type=text] {
     display: block; width: 100%; box-sizing: border-box; margin-top: 4px; padding: 9px 10px; font: inherit;
     border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--text-h);
   }
   .checkout .key { display: block; word-break: break-all; font-family: "IBM Plex Mono", monospace; font-size: 0.75rem; background: var(--accent-bg); color: var(--text-h); padding: 8px 10px; border-radius: 6px; margin: 8px 0; }
   .checkout .error { color: var(--hot); font-size: 0.85rem; }
+  .checkout #transfer-checkout:not([hidden]) { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border); }
   .checkout #bank-checkout:not([hidden]) ~ #card-checkout:not([hidden]) { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border); }
   .checkout .renew { display: flex; align-items: center; gap: 8px; margin: 12px 0 2px; font-weight: 600; cursor: pointer; }
   .checkout .renew input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
@@ -408,6 +409,17 @@
           </label>
           <button type="button" id="bank-pay" class="btn btn-primary" style="width:100%; font: inherit;" onclick="payByBankCard()" data-i18n="bank.pay">Pay by card</button>
         </div>
+        <!-- Pay by bank transfer: an invoice with the seller's bank details, shown once the server says it's offered. -->
+        <div id="transfer-checkout" hidden>
+          <p class="fine" data-i18n="transfer.fine">Or pay by bank transfer: get an invoice with our bank details. Your license key is emailed as soon as the money arrives (usually 1–3 business days).</p>
+          <label><span data-i18n="transfer.company">Company name</span>
+            <input type="text" id="transfer-company" autocomplete="organization" maxlength="200" />
+          </label>
+          <label><span data-i18n="transfer.email">Email for the invoice and license key</span>
+            <input type="email" id="transfer-email" autocomplete="email" placeholder="you@company.com" />
+          </label>
+          <button type="button" id="transfer-pay" class="btn btn-secondary" style="width:100%; font: inherit;" onclick="payByTransfer()" data-i18n="transfer.pay">Pay by bank transfer</button>
+        </div>
         <!-- Card checkout only appears once the server says it's switched on. -->
         <div id="card-checkout" hidden>
           <p class="fine" id="checkout-fine" data-i18n="checkout.cardFine">Billed by card. You'll enter your card on a secure payment page; your license key is shown and emailed right after.</p>
@@ -468,6 +480,12 @@
         "bank.pay": "Pay by card",
         "bank.opening": "Opening the secure card page…",
         "bank.failed": "The card payment didn't go through, so nothing was charged. You can try again or pick another way to pay.",
+        "transfer.fine": "Or pay by bank transfer: get an invoice with our bank details. Your license key is emailed as soon as the money arrives (usually 1–3 business days).",
+        "transfer.company": "Company name",
+        "transfer.email": "Email for the invoice and license key",
+        "transfer.pay": "Pay by bank transfer",
+        "transfer.working": "Preparing the invoice…",
+        "transfer.need": "Enter the company name and a valid email.",
         "meta.title": "CRM Scoring — AI Lead Scoring, Self-Hosted",
         "meta.description": "Hybrid rule + LLM lead scoring you self-host. Your CRM data never leaves your infrastructure.",
         "nav.language": "Language",
@@ -542,6 +560,12 @@
         "bank.pay": "Оплатить картой",
         "bank.opening": "Открываем защищённую страницу оплаты…",
         "bank.failed": "Оплата картой не прошла, деньги не списаны. Попробуйте ещё раз или выберите другой способ оплаты.",
+        "transfer.fine": "Или оплатите банковским переводом: получите счёт с нашими реквизитами. Ключ лицензии придёт на почту, как только деньги поступят (обычно 1–3 рабочих дня).",
+        "transfer.company": "Название компании",
+        "transfer.email": "Email для счёта и ключа лицензии",
+        "transfer.pay": "Оплатить переводом",
+        "transfer.working": "Готовим счёт…",
+        "transfer.need": "Укажите название компании и правильный email.",
         "meta.title": "CRM Scoring — оценка лидов с ИИ на вашем сервере",
         "meta.description": "Гибридная оценка лидов по правилам и с помощью LLM, которую вы размещаете у себя. Данные CRM не покидают вашу инфраструктуру.",
         "nav.language": "Язык",
@@ -616,6 +640,12 @@
         "bank.pay": "Վճարել քարտով",
         "bank.opening": "Բացվում է անվտանգ վճարման էջը…",
         "bank.failed": "Քարտով վճարումը չանցավ, գումար չի գանձվել։ Փորձեք կրկին կամ ընտրեք վճարման այլ եղանակ։",
+        "transfer.fine": "Կամ վճարեք բանկային փոխանցումով՝ ստացեք հաշիվ-ապրանքագիր մեր վավերապայմաններով։ Լիցենզիայի բանալին կուղարկվի էլ. փոստով գումարը ստանալուն պես (սովորաբար 1–3 աշխատանքային օր)։",
+        "transfer.company": "Ընկերության անվանումը",
+        "transfer.email": "Էլ. փոստ՝ հաշվի և լիցենզիայի բանալու համար",
+        "transfer.pay": "Վճարել բանկային փոխանցումով",
+        "transfer.working": "Հաշիվը պատրաստվում է…",
+        "transfer.need": "Նշեք ընկերության անվանումը և ճիշտ էլ. փոստ։",
         "meta.title": "CRM Scoring — լիդերի գնահատում AI-ով ձեր սերվերում",
         "meta.description": "Լիդերի հիբրիդային գնահատում՝ կանոններով և LLM-ով, որը տեղադրում եք ձեր սերվերում։ CRM-ի տվյալները երբեք դուրս չեն գալիս ձեր ենթակառուցվածքից։",
         "nav.language": "Լեզու",
@@ -805,6 +835,9 @@
       var plan = checkoutPlan;
       $("card-checkout").hidden = true;
       $("bank-checkout").hidden = true;
+      $("transfer-checkout").hidden = true;
+      $("transfer-pay").disabled = false;
+      $("transfer-pay").textContent = t("transfer.pay");
       $("bank-pay").disabled = false;
       $("bank-pay").textContent = t("bank.pay");
       updateRenewNote();
@@ -814,7 +847,9 @@
         var bankToo = !!config.bank_card_available;
         $("bank-checkout").hidden = !bankToo;
         $("card-checkout").hidden = !cardToo;
-        if (!cardToo && !bankToo) formError(t("checkout.unavailable"));
+        var transferToo = !!config.bank_transfer_available;
+        $("transfer-checkout").hidden = !transferToo;
+        if (!cardToo && !bankToo && !transferToo) formError(t("checkout.unavailable"));
       }, function () {});
     }
     // Bank card: the bank saves the card and charges it every period until
@@ -844,6 +879,27 @@
         formError(err.message);
       });
     }
+    // Bank transfer: the server issues an invoice; invoice.html shows it.
+    function payByTransfer() {
+      if (!checkoutPlan) return;
+      formError("");
+      var company = $("transfer-company").value.trim();
+      var email = $("transfer-email").value.trim();
+      if (!company || !email || !$("transfer-email").checkValidity()) { formError(t("transfer.need")); return; }
+      $("transfer-pay").disabled = true;
+      $("transfer-pay").textContent = t("transfer.working");
+      api("/billing/transfer/invoice", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tier: checkoutPlan.tier, interval: checkoutPlan.interval, company: company, email: email })
+      }).then(function (invoice) {
+        window.location.href = "invoice.html?ref=" + encodeURIComponent(invoice.reference);
+      }, function (err) {
+        $("transfer-pay").disabled = false;
+        $("transfer-pay").textContent = t("transfer.pay");
+        formError(err.message);
+      });
+    }
     function pay() {
       if (!checkoutPlan) return;
       formError("");
@@ -870,6 +926,7 @@
       $("checkout-cancel").hidden = false;
       $("bank-checkout").hidden = true;
       $("card-checkout").hidden = true;
+      $("transfer-checkout").hidden = true;
       formError(t("bank.failed"));
     }
   </script>

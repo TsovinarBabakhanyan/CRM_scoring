@@ -30,6 +30,7 @@ from loguru import logger
 from pydantic import BaseModel, EmailStr
 from starlette.concurrency import run_in_threadpool
 
+from .. import config as _config
 from .. import storage
 from ..auth import get_current_tenant, get_optional_tenant
 from ..config import (
@@ -254,6 +255,7 @@ def billing_config():
     return {
         "checkout_available": _configured(),
         "bank_card_available": _bank_configured(),
+        "bank_transfer_available": bool(_config.BANK_TRANSFER_DETAILS),
         "currency": BILLING_CURRENCY,
         "environment": "live" if STRIPE_SECRET_KEY.startswith(("sk_live_", "rk_live_")) else "test",
         "price_monthly": PRICE_PRO_MONTHLY or None,

@@ -148,6 +148,17 @@ ARCA_USERNAME = os.getenv("ARCA_USERNAME", "").strip()
 ARCA_PASSWORD = os.getenv("ARCA_PASSWORD", "").strip()
 ARCA_MODE = os.getenv("ARCA_MODE", "live").strip().lower()
 ARCA_GATEWAY_URL = os.getenv("ARCA_GATEWAY_URL", "").strip()
+# Pay by bank transfer: the website issues an invoice showing these account
+# details (several lines -- beneficiary, account/IBAN, bank, SWIFT; "\n" may
+# be written as a literal backslash-n in the dashboard). Empty = not offered.
+BANK_TRANSFER_DETAILS = os.getenv("BANK_TRANSFER_DETAILS", "").replace("\\n", "\n").strip()
+# Seller's name/address printed at the top of the invoice (optional).
+BANK_TRANSFER_SELLER = os.getenv("BANK_TRANSFER_SELLER", "").replace("\\n", "\n").strip()
+# Days the buyer has to pay an invoice.
+BANK_TRANSFER_DUE_DAYS = int(os.getenv("BANK_TRANSFER_DUE_DAYS", "14"))
+# Long random password for the seller's admin page (admin.html), where
+# transfers that have arrived are marked as paid. Empty = admin API off.
+ADMIN_TOKEN = os.getenv("ADMIN_TOKEN", "").strip()
 # Prices are decimal amounts in BILLING_CURRENCY. The matching Stripe price
 # is created on the first sale of each plan (found again by a lookup key that
 # includes the amount), so changing an amount only affects new subscriptions.

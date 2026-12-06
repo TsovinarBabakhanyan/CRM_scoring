@@ -85,3 +85,36 @@ def send_license_email(to_email: str, license_key: str, plan: str) -> bool:
 
     logger.info("No email provider configured — license for {} logged only, not emailed.", to_email)
     return False
+
+
+def send_plain_email(to_email: str, subject: str, body: str) -> bool:
+    """Any other plain-text email (e.g. a bank-transfer invoice), through the
+    same provider; False (logged) when none is configured or sending fails."""
+    try:
+        if SENDGRID_API_KEY and SENDGRID_FROM_EMAIL:
+            from sendgrid import SendGridAPIClient
+            from sendgrid.helpers.mail import Mail
+
+            response = SendGridAPIClient(SENDGRID_API_KEY).send(
+                Mail(from_email=SENDGRID_FROM_EMAIL, to_emails=to_email, subject=subject, plain_text_content=body)
+            )
+            if response.status_code >= 300:
+                raise RuntimeError(f"SendGrid returned status {response.status_code}")
+            return True
+        if SMTP_HOST and SMTP_FROM_EMAIL:
+            message = EmailMessage()
+            message["Subject"] = subject
+            message["From"] = SMTP_FROM_EMAIL
+            message["To"] = to_email
+            message.set_content(body)
+            with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=10) as smtp:
+                smtp.starttls()
+                if SMTP_USERNAME:
+                    smtp.login(SMTP_USERNAME, SMTP_PASSWORD)
+                smtp.send_message(message)
+            return True
+    except Exception as exc:  # noqa: BLE001 - an email failure never breaks the caller
+        logger.warning("Email '{}' to {} failed: {}", subject, to_email, exc)
+        return False
+    logger.info("No email provider configured — '{}' for {} not emailed.", subject, to_email)
+    return False

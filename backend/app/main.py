@@ -22,7 +22,7 @@ from .i18n import request_lang, translate
 from .licensing import LicenseState, check_license, trial_uploads_left, verify_license, workspace_uploads_left
 from .logging_config import configure_logging
 from .middleware import SecurityHeadersMiddleware, limiter
-from .routers import accounts, actions, billing, churn, leads
+from .routers import accounts, actions, bank_transfer, billing, churn, leads
 
 configure_logging()
 
@@ -86,8 +86,8 @@ app.add_middleware(
     # Every route in this app is GET or POST -- see routers/*.py.
     allow_methods=["GET", "POST"],
     # Authorization: tenant API key. Content-Type: JSON bodies + multipart
-    # uploads.
-    allow_headers=["Authorization", "Content-Type"],
+    # uploads. X-Admin-Token: the seller's admin page (docs/admin.html).
+    allow_headers=["Authorization", "Content-Type", "X-Admin-Token"],
     # Browsers hide all response headers from JS by default except a small
     # built-in safelist -- these carry the trial upload cap so the frontend
     # can tell the user why their file got truncated.
@@ -100,6 +100,7 @@ app.include_router(leads.router)
 app.include_router(actions.router)
 app.include_router(actions.alerts_router)
 app.include_router(billing.router)
+app.include_router(bank_transfer.router)
 app.include_router(churn.router)
 app.include_router(accounts.router)
 

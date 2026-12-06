@@ -52,6 +52,12 @@ services:
         sync: false
       - key: ARCA_PASSWORD
         sync: false
+      - key: BANK_TRANSFER_DETAILS
+        sync: false
+      - key: BANK_TRANSFER_SELLER
+        sync: false
+      - key: ADMIN_TOKEN
+        sync: false
       - key: ARCA_GATEWAY_URL
         sync: false
       - key: BILLING_CURRENCY
