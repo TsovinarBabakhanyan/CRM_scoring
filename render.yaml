@@ -58,6 +58,10 @@ services:
         sync: false
       - key: ADMIN_TOKEN
         sync: false
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_ADMIN_CHAT_ID
+        sync: false
       - key: IDRAM_ACCOUNT
         sync: false
       - key: IDRAM_SECRET_KEY

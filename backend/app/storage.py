@@ -18,6 +18,7 @@ just because a field was added there.
 """
 
 import hashlib
+import json
 import secrets
 import time
 from dataclasses import dataclass
@@ -100,6 +101,17 @@ _WALLET_ORDERS_TABLE_DDL = (
     "billing_interval TEXT NOT NULL, amount_amd INTEGER NOT NULL, status TEXT NOT NULL, provider_tx TEXT, "
     f"created_at {_REAL} NOT NULL, paid_at {_REAL})"
 )
+# Telegram bot: one row per chat (language, conversation state, the
+# workspace it gets hot-lead alerts for), and which chat started which
+# payment, so the license key is sent back there.
+_TELEGRAM_CHATS_TABLE_DDL = (
+    "CREATE TABLE IF NOT EXISTS telegram_chats ("
+    "chat_id TEXT PRIMARY KEY, lang TEXT NOT NULL, state TEXT NOT NULL, data TEXT NOT NULL, "
+    f"tenant_id TEXT, updated_at {_REAL} NOT NULL)"
+)
+_TELEGRAM_ORDERS_TABLE_DDL = (
+    f"CREATE TABLE IF NOT EXISTS telegram_orders (ref TEXT PRIMARY KEY, chat_id TEXT NOT NULL, created_at {_REAL} NOT NULL)"
+)
 _UPSERT_LEAD_SQL = (
     "INSERT INTO leads (id, tenant_id, domain, combined_score, data) VALUES (?, ?, ?, ?, ?) "
     "ON CONFLICT (id) DO UPDATE SET tenant_id = EXCLUDED.tenant_id, domain = EXCLUDED.domain, "
@@ -167,6 +179,8 @@ def _connect():
     conn.execute(_BANK_SUBSCRIPTIONS_TABLE_DDL)
     conn.execute(_BANK_TRANSFERS_TABLE_DDL)
     conn.execute(_WALLET_ORDERS_TABLE_DDL)
+    conn.execute(_TELEGRAM_CHATS_TABLE_DDL)
+    conn.execute(_TELEGRAM_ORDERS_TABLE_DDL)
     conn.execute(
         "CREATE TABLE IF NOT EXISTS app_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)"
     )
@@ -648,6 +662,48 @@ def mark_wallet_order_paid(order_id: str, provider_tx: str) -> bool:
             (provider_tx, time.time(), order_id),
         )
     return cur.rowcount == 1
+
+
+def get_telegram_chat(chat_id: str) -> dict | None:
+    with _lock:
+        row = _conn.execute(
+            "SELECT chat_id, lang, state, data, tenant_id FROM telegram_chats WHERE chat_id = ?", (chat_id,)
+        ).fetchone()
+    if not row:
+        return None
+    return {"chat_id": row[0], "lang": row[1], "state": row[2], "data": json.loads(row[3]), "tenant_id": row[4]}
+
+
+def save_telegram_chat(chat_id: str, *, lang: str, state: str, data: dict, tenant_id: str | None) -> None:
+    with _lock, _conn:
+        updated = _conn.execute(
+            "UPDATE telegram_chats SET lang = ?, state = ?, data = ?, tenant_id = ?, updated_at = ? WHERE chat_id = ?",
+            (lang, state, json.dumps(data), tenant_id, time.time(), chat_id),
+        ).rowcount
+        if not updated:
+            _conn.execute(
+                "INSERT INTO telegram_chats (chat_id, lang, state, data, tenant_id, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+                (chat_id, lang, state, json.dumps(data), tenant_id, time.time()),
+            )
+
+
+def telegram_chats_for_tenant(tenant_id: str) -> list[tuple[str, str]]:
+    """(chat id, language) of every chat getting this workspace's hot-lead alerts."""
+    with _lock:
+        rows = _conn.execute("SELECT chat_id, lang FROM telegram_chats WHERE tenant_id = ?", (tenant_id,)).fetchall()
+    return [(r[0], r[1]) for r in rows]
+
+
+def link_telegram_order(ref: str, chat_id: str) -> None:
+    with _lock, _conn:
+        _conn.execute("DELETE FROM telegram_orders WHERE ref = ?", (ref,))
+        _conn.execute("INSERT INTO telegram_orders (ref, chat_id, created_at) VALUES (?, ?, ?)", (ref, chat_id, time.time()))
+
+
+def telegram_chat_for_order(ref: str) -> str | None:
+    with _lock:
+        row = _conn.execute("SELECT chat_id FROM telegram_orders WHERE ref = ?", (ref,)).fetchone()
+    return row[0] if row else None
 
 
 def _reset_for_tests(path: str) -> None:
