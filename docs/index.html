@@ -236,11 +236,18 @@
     border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--text-h);
   }
   .checkout .key { display: block; word-break: break-all; font-family: "IBM Plex Mono", monospace; font-size: 0.75rem; background: var(--accent-bg); color: var(--text-h); padding: 8px 10px; border-radius: 6px; margin: 8px 0; }
+  .checkout #bank-transfer { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border); }
+  .checkout #bank-transfer h4 { margin: 0 0 8px; font-size: 0.95rem; color: var(--text-h); }
+  .checkout .bank-details { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; margin: 0 0 10px; font-size: 0.88rem; }
+  .checkout .bank-details dt { color: var(--text-muted); }
+  .checkout .bank-details dd { margin: 0; color: var(--text-h); word-break: break-word; }
+  .checkout #bank-transfer a { color: var(--accent); }
+  .checkout .mono { font-family: "IBM Plex Mono", monospace; font-weight: 600; }
   .checkout .error { color: var(--hot); font-size: 0.85rem; }
   .checkout #wallet-checkout:not([hidden]) { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border); }
   .checkout .wallet-btns { display: flex; gap: 10px; }
   .checkout .wallet-btns .btn { flex: 1; font: inherit; }
-  .checkout #transfer-checkout:not([hidden]) { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border); }
+  .checkout #transfer-checkout:not([hidden]) { margin-top: 4px; }
   .checkout #bank-checkout:not([hidden]) ~ #card-checkout:not([hidden]) { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border); }
   .checkout .renew { display: flex; align-items: center; gap: 8px; margin: 12px 0 2px; font-weight: 600; cursor: pointer; }
   .checkout .renew input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
@@ -423,21 +430,34 @@
             <button type="button" id="pay-telcell" class="btn btn-secondary" onclick="payByWallet('telcell')" hidden>Telcell</button>
           </div>
         </div>
+        <!-- Card checkout only appears once the server says it's switched on. -->
+        <div id="card-checkout" hidden>
+          <p class="fine" id="checkout-fine" data-i18n="checkout.cardFine">Billed by card. You'll enter your card on a secure payment page; your license key is shown and emailed right after.</p>
+          <button type="button" id="checkout-pay" class="btn btn-primary" style="width:100%; font: inherit;" onclick="pay()" data-i18n="checkout.continue">Continue to secure checkout</button>
+        </div>
+        <!-- Pay by bank transfer to the seller's USD account: always available, no payment provider needed. -->
+        <div id="bank-transfer">
+          <h4 data-i18n="bt.title">Pay by bank transfer (USD)</h4>
+          <dl class="bank-details">
+            <dt data-i18n="bt.beneficiary">Beneficiary</dt><dd>Tsovinar Babakhanyan</dd>
+            <dt data-i18n="bt.account">Account (USD)</dt><dd><span class="mono" id="bt-account">2050069064111020</span> <button type="button" class="link-btn" onclick="copyText('bt-account', this)" data-i18n="bt.copy">Copy</button></dd>
+            <dt data-i18n="bt.bank">Bank</dt><dd>Inecobank CJSC, Yerevan, Armenia</dd>
+            <dt>SWIFT</dt><dd class="mono">INJSAM22</dd>
+            <dt data-i18n="bt.amount">Amount</dt><dd id="bt-amount"></dd>
+            <dt data-i18n="bt.purpose">Payment details</dt><dd id="bt-purpose"></dd>
+          </dl>
+          <p class="fine"><span data-i18n="bt.after">After paying, send the receipt and your email to</span> <a id="bt-mail" href="mailto:hello@crmscoring.com">hello@crmscoring.com</a><span data-i18n="bt.after2"> — your license key arrives within one business day.</span></p>
+        </div>
         <!-- Pay by bank transfer: an invoice with the seller's bank details, shown once the server says it's offered. -->
         <div id="transfer-checkout" hidden>
-          <p class="fine" data-i18n="transfer.fine">Or pay by bank transfer: get an invoice with our bank details. Your license key is emailed as soon as the money arrives (usually 1–3 business days).</p>
+          <p class="fine" data-i18n="transfer.fine">Need an invoice for your company? Get one with a reference number — your license key is emailed automatically as soon as the transfer arrives (usually 1–3 business days).</p>
           <label><span data-i18n="transfer.company">Company name</span>
             <input type="text" id="transfer-company" autocomplete="organization" maxlength="200" />
           </label>
           <label><span data-i18n="transfer.email">Email for the invoice and license key</span>
             <input type="email" id="transfer-email" autocomplete="email" placeholder="you@company.com" />
           </label>
-          <button type="button" id="transfer-pay" class="btn btn-secondary" style="width:100%; font: inherit;" onclick="payByTransfer()" data-i18n="transfer.pay">Pay by bank transfer</button>
-        </div>
-        <!-- Card checkout only appears once the server says it's switched on. -->
-        <div id="card-checkout" hidden>
-          <p class="fine" id="checkout-fine" data-i18n="checkout.cardFine">Billed by card. You'll enter your card on a secure payment page; your license key is shown and emailed right after.</p>
-          <button type="button" id="checkout-pay" class="btn btn-primary" style="width:100%; font: inherit;" onclick="pay()" data-i18n="checkout.continue">Continue to secure checkout</button>
+          <button type="button" id="transfer-pay" class="btn btn-secondary" style="width:100%; font: inherit;" onclick="payByTransfer()" data-i18n="transfer.pay">Get an invoice</button>
         </div>
         <p id="checkout-form-error" class="error" hidden></p>
       </div>
@@ -494,10 +514,10 @@
         "bank.pay": "Pay by card",
         "bank.opening": "Opening the secure card page…",
         "bank.failed": "The card payment didn't go through, so nothing was charged. You can try again or pick another way to pay.",
-        "transfer.fine": "Or pay by bank transfer: get an invoice with our bank details. Your license key is emailed as soon as the money arrives (usually 1–3 business days).",
+        "transfer.fine": "Need an invoice for your company? Get one with a reference number — your license key is emailed automatically as soon as the transfer arrives (usually 1–3 business days).",
         "transfer.company": "Company name",
         "transfer.email": "Email for the invoice and license key",
-        "transfer.pay": "Pay by bank transfer",
+        "transfer.pay": "Get an invoice",
         "transfer.working": "Preparing the invoice…",
         "transfer.need": "Enter the company name and a valid email.",
         "wallet.fine": "Or pay {amount} with Idram or Telcell Wallet. Your license key is shown and emailed right after.",
@@ -556,6 +576,20 @@
         "checkout.cardFine": "Billed by card. You'll enter your card on a secure payment page; your license key is shown and emailed right after.",
         "checkout.continue": "Continue to secure checkout",
         "checkout.opening": "Opening secure checkout…",
+        "bt.title": "Pay by bank transfer (USD)",
+        "bt.beneficiary": "Beneficiary",
+        "bt.account": "Account (USD)",
+        "bt.bank": "Bank",
+        "bt.amount": "Amount",
+        "bt.purpose": "Payment details",
+        "bt.purposeText": "CRM Scoring {plan} — {period}",
+        "bt.copy": "Copy",
+        "bt.copied": "Copied",
+        "bt.after": "After paying, send the receipt and your email to",
+        "bt.after2": " — your license key arrives within one business day.",
+        "bt.mailSubject": "Bank transfer: CRM Scoring {plan} — {period}",
+        "bt.month": "1 month",
+        "bt.year": "1 year",
         "checkout.unavailable": "Online payment for this plan isn't available yet. Email tsovinar.babakhanyan@hotmail.com and we'll set you up.",
         "price.month": "{price}/month",
         "price.year": "{price}/year",
@@ -577,10 +611,10 @@
         "bank.pay": "Оплатить картой",
         "bank.opening": "Открываем защищённую страницу оплаты…",
         "bank.failed": "Оплата картой не прошла, деньги не списаны. Попробуйте ещё раз или выберите другой способ оплаты.",
-        "transfer.fine": "Или оплатите банковским переводом: получите счёт с нашими реквизитами. Ключ лицензии придёт на почту, как только деньги поступят (обычно 1–3 рабочих дня).",
+        "transfer.fine": "Нужен счёт для компании? Получите счёт с номером — ключ лицензии придёт на почту автоматически, как только перевод поступит (обычно 1–3 рабочих дня).",
         "transfer.company": "Название компании",
         "transfer.email": "Email для счёта и ключа лицензии",
-        "transfer.pay": "Оплатить переводом",
+        "transfer.pay": "Получить счёт",
         "transfer.working": "Готовим счёт…",
         "transfer.need": "Укажите название компании и правильный email.",
         "wallet.fine": "Или оплатите {amount} через Idram или Telcell Wallet. Ключ лицензии покажем и отправим на почту сразу после оплаты.",
@@ -639,6 +673,20 @@
         "checkout.cardFine": "Оплата картой. Данные карты вводятся на защищённой странице оплаты; ключ лицензии показывается и приходит на почту сразу после оплаты.",
         "checkout.continue": "Перейти к безопасной оплате",
         "checkout.opening": "Открываем безопасную оплату…",
+        "bt.title": "Оплата банковским переводом (USD)",
+        "bt.beneficiary": "Получатель",
+        "bt.account": "Счёт (USD)",
+        "bt.bank": "Банк",
+        "bt.amount": "Сумма",
+        "bt.purpose": "Назначение платежа",
+        "bt.purposeText": "CRM Scoring {plan} — {period}",
+        "bt.copy": "Копировать",
+        "bt.copied": "Скопировано",
+        "bt.after": "После оплаты отправьте квитанцию и ваш email на",
+        "bt.after2": " — ключ лицензии придёт в течение одного рабочего дня.",
+        "bt.mailSubject": "Банковский перевод: CRM Scoring {plan} — {period}",
+        "bt.month": "1 месяц",
+        "bt.year": "1 год",
         "checkout.unavailable": "Онлайн-оплата этого плана пока недоступна. Напишите на tsovinar.babakhanyan@hotmail.com, и мы всё настроим.",
         "price.month": "{price}/мес",
         "price.year": "{price}/год",
@@ -660,10 +708,10 @@
         "bank.pay": "Վճարել քարտով",
         "bank.opening": "Բացվում է անվտանգ վճարման էջը…",
         "bank.failed": "Քարտով վճարումը չանցավ, գումար չի գանձվել։ Փորձեք կրկին կամ ընտրեք վճարման այլ եղանակ։",
-        "transfer.fine": "Կամ վճարեք բանկային փոխանցումով՝ ստացեք հաշիվ-ապրանքագիր մեր վավերապայմաններով։ Լիցենզիայի բանալին կուղարկվի էլ. փոստով գումարը ստանալուն պես (սովորաբար 1–3 աշխատանքային օր)։",
+        "transfer.fine": "Ընկերության համար հաշի՞վ է պետք։ Ստացեք համարակալված հաշիվ․ լիցենզիայի բանալին ավտոմատ կուղարկվի էլ. փոստով փոխանցումը ստանալուն պես (սովորաբար 1–3 աշխատանքային օր)։",
         "transfer.company": "Ընկերության անվանումը",
         "transfer.email": "Էլ. փոստ՝ հաշվի և լիցենզիայի բանալու համար",
-        "transfer.pay": "Վճարել բանկային փոխանցումով",
+        "transfer.pay": "Ստանալ հաշիվ",
         "transfer.working": "Հաշիվը պատրաստվում է…",
         "transfer.need": "Նշեք ընկերության անվանումը և ճիշտ էլ. փոստ։",
         "wallet.fine": "Կամ վճարեք {amount} Idram-ով կամ Telcell Wallet-ով։ Լիցենզիայի բանալին կցուցադրվի և կուղարկվի էլ. փոստով անմիջապես։",
@@ -722,6 +770,20 @@
         "checkout.cardFine": "Վճարում քարտով։ Քարտի տվյալները մուտքագրում եք անվտանգ վճարման էջում․ լիցենզիայի բանալին ցույց է տրվում և ուղարկվում էլ. փոստով անմիջապես վճարումից հետո։",
         "checkout.continue": "Անցնել անվտանգ վճարմանը",
         "checkout.opening": "Բացվում է անվտանգ վճարման էջը…",
+        "bt.title": "Վճարում բանկային փոխանցումով (USD)",
+        "bt.beneficiary": "Ստացող",
+        "bt.account": "Հաշիվ (USD)",
+        "bt.bank": "Բանկ",
+        "bt.amount": "Գումար",
+        "bt.purpose": "Վճարման նպատակ",
+        "bt.purposeText": "CRM Scoring {plan} — {period}",
+        "bt.copy": "Պատճենել",
+        "bt.copied": "Պատճենված է",
+        "bt.after": "Վճարելուց հետո ուղարկեք անդորրագիրը և ձեր էլ. փոստը",
+        "bt.after2": " հասցեին․ լիցենզիայի բանալին կստանաք մեկ աշխատանքային օրվա ընթացքում։",
+        "bt.mailSubject": "Բանկային փոխանցում՝ CRM Scoring {plan} — {period}",
+        "bt.month": "1 ամիս",
+        "bt.year": "1 տարի",
         "checkout.unavailable": "Այս պլանի առցանց վճարումը դեռ հասանելի չէ։ Գրեք tsovinar.babakhanyan@hotmail.com հասցեին, և մենք ամեն ինչ կկարգավորենք։",
         "price.month": "{price}/ամիս",
         "price.year": "{price}/տարի",
@@ -763,6 +825,20 @@
       $("nav-dashboard").href = withLang("https://ai-lead-generation-scoring.onrender.com/");
       $("nav-account").href = withLang("https://ai-lead-generation-scoring.onrender.com/") + "#account";
     }
+    // Bank transfer box: amount and payment details for the chosen plan.
+    function updateTransfer() {
+      if (!checkoutPlan) return;
+      var plan = checkoutPlan.tier === "pro" ? "Pro" : "Advanced";
+      var period = t(checkoutPlan.interval === "annual" ? "bt.year" : "bt.month");
+      $("bt-amount").textContent = AMOUNTS[checkoutPlan.tier][checkoutPlan.interval].replace("$", "") + " USD";
+      $("bt-purpose").textContent = t("bt.purposeText", { plan: plan, period: period });
+      $("bt-mail").href = "mailto:hello@crmscoring.com?subject=" + encodeURIComponent(t("bt.mailSubject", { plan: plan, period: period }));
+    }
+    function copyText(id, button) {
+      var text = $(id).textContent;
+      var done = function () { button.textContent = t("bt.copied"); setTimeout(function () { button.textContent = t("bt.copy"); }, 1500); };
+      if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, function () {});
+    }
     function setLanguage(next) {
       if (!I18N[next]) return;
       lang = next;
@@ -770,6 +846,7 @@
       applyLanguage();
       // Re-render whatever the script filled in: prices, an open checkout box.
       selectInterval(currentInterval);
+      updateTransfer();
     }
     document.querySelectorAll(".lang-switch button").forEach(function (b) {
       b.addEventListener("click", function () { setLanguage(b.getAttribute("data-lang")); });
@@ -853,6 +930,8 @@
       $("checkout-pay").textContent = t("checkout.continue");
       formError("");
       $("checkout").scrollIntoView({ behavior: "smooth", block: "center" });
+      $("bank-transfer").hidden = false;
+      updateTransfer();
       // Card payment through the bank (Inecobank / ACBA on ArCa) and card
       // checkout appear once the server says they're switched on.
       var plan = checkoutPlan;
@@ -883,7 +962,7 @@
           var amd = (config.prices_amd || {})[plan.tier + "_" + plan.interval];
           $("wallet-fine").textContent = t("wallet.fine", { amount: amd ? amd.toLocaleString() + " ֏" : "" });
         }
-        if (!cardToo && !bankToo && !transferToo && !idram && !telcell) formError(t("checkout.unavailable"));
+        // Bank transfer to the account is always shown, so no "unavailable" message.
       }, function () {});
     }
     // Bank card: the bank saves the card and charges it every period until
@@ -995,6 +1074,7 @@
       $("card-checkout").hidden = true;
       $("transfer-checkout").hidden = true;
       $("wallet-checkout").hidden = true;
+      $("bank-transfer").hidden = true;
       formError(t("bank.failed"));
     }
   </script>
