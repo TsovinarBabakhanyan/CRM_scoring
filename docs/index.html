@@ -236,6 +236,13 @@
     border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--text-h);
   }
   .checkout .key { display: block; word-break: break-all; font-family: "IBM Plex Mono", monospace; font-size: 0.75rem; background: var(--accent-bg); color: var(--text-h); padding: 8px 10px; border-radius: 6px; margin: 8px 0; }
+  .checkout #bank-transfer { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border); }
+  .checkout #bank-transfer h4 { margin: 0 0 8px; font-size: 0.95rem; color: var(--text-h); }
+  .checkout .bank-details { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; margin: 0 0 10px; font-size: 0.88rem; }
+  .checkout .bank-details dt { color: var(--text-muted); }
+  .checkout .bank-details dd { margin: 0; color: var(--text-h); word-break: break-word; }
+  .checkout #bank-transfer a { color: var(--accent); }
+  .checkout .mono { font-family: "IBM Plex Mono", monospace; font-weight: 600; }
   .checkout .error { color: var(--hot); font-size: 0.85rem; }
   .checkout #bank-checkout:not([hidden]) ~ #card-checkout:not([hidden]) { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border); }
   .checkout button:disabled { opacity: 0.55; cursor: not-allowed; transform: none; box-shadow: none; }
@@ -408,6 +415,19 @@
           <p class="fine" id="checkout-fine" data-i18n="checkout.cardFine">Billed by card. You'll enter your card on a secure payment page; your license key is shown and emailed right after.</p>
           <button type="button" id="checkout-pay" class="btn btn-primary" style="width:100%; font: inherit;" onclick="pay()" data-i18n="checkout.continue">Continue to secure checkout</button>
         </div>
+        <!-- Pay by bank transfer to the seller's USD account: always available, no payment provider needed. -->
+        <div id="bank-transfer">
+          <h4 data-i18n="bt.title">Pay by bank transfer (USD)</h4>
+          <dl class="bank-details">
+            <dt data-i18n="bt.beneficiary">Beneficiary</dt><dd>Tsovinar Babakhanyan</dd>
+            <dt data-i18n="bt.account">Account (USD)</dt><dd><span class="mono" id="bt-account">2050069064111020</span> <button type="button" class="link-btn" onclick="copyText('bt-account', this)" data-i18n="bt.copy">Copy</button></dd>
+            <dt data-i18n="bt.bank">Bank</dt><dd>Inecobank CJSC, Yerevan, Armenia</dd>
+            <dt>SWIFT</dt><dd class="mono">INJSAM22</dd>
+            <dt data-i18n="bt.amount">Amount</dt><dd id="bt-amount"></dd>
+            <dt data-i18n="bt.purpose">Payment details</dt><dd id="bt-purpose"></dd>
+          </dl>
+          <p class="fine"><span data-i18n="bt.after">After paying, send the receipt and your email to</span> <a id="bt-mail" href="mailto:hello@crmscoring.com">hello@crmscoring.com</a><span data-i18n="bt.after2"> — your license key arrives within one business day.</span></p>
+        </div>
         <p id="checkout-form-error" class="error" hidden></p>
       </div>
     </div>
@@ -511,6 +531,20 @@
         "checkout.cardFine": "Billed by card. You'll enter your card on a secure payment page; your license key is shown and emailed right after.",
         "checkout.continue": "Continue to secure checkout",
         "checkout.opening": "Opening secure checkout…",
+        "bt.title": "Pay by bank transfer (USD)",
+        "bt.beneficiary": "Beneficiary",
+        "bt.account": "Account (USD)",
+        "bt.bank": "Bank",
+        "bt.amount": "Amount",
+        "bt.purpose": "Payment details",
+        "bt.purposeText": "CRM Scoring {plan} — {period}",
+        "bt.copy": "Copy",
+        "bt.copied": "Copied",
+        "bt.after": "After paying, send the receipt and your email to",
+        "bt.after2": " — your license key arrives within one business day.",
+        "bt.mailSubject": "Bank transfer: CRM Scoring {plan} — {period}",
+        "bt.month": "1 month",
+        "bt.year": "1 year",
         "checkout.unavailable": "Online payment for this plan isn't available yet. Email tsovinar.babakhanyan@hotmail.com and we'll set you up.",
         "price.month": "{price}/month",
         "price.year": "{price}/year",
@@ -580,6 +614,20 @@
         "checkout.cardFine": "Оплата картой. Данные карты вводятся на защищённой странице оплаты; ключ лицензии показывается и приходит на почту сразу после оплаты.",
         "checkout.continue": "Перейти к безопасной оплате",
         "checkout.opening": "Открываем безопасную оплату…",
+        "bt.title": "Оплата банковским переводом (USD)",
+        "bt.beneficiary": "Получатель",
+        "bt.account": "Счёт (USD)",
+        "bt.bank": "Банк",
+        "bt.amount": "Сумма",
+        "bt.purpose": "Назначение платежа",
+        "bt.purposeText": "CRM Scoring {plan} — {period}",
+        "bt.copy": "Копировать",
+        "bt.copied": "Скопировано",
+        "bt.after": "После оплаты отправьте квитанцию и ваш email на",
+        "bt.after2": " — ключ лицензии придёт в течение одного рабочего дня.",
+        "bt.mailSubject": "Банковский перевод: CRM Scoring {plan} — {period}",
+        "bt.month": "1 месяц",
+        "bt.year": "1 год",
         "checkout.unavailable": "Онлайн-оплата этого плана пока недоступна. Напишите на tsovinar.babakhanyan@hotmail.com, и мы всё настроим.",
         "price.month": "{price}/мес",
         "price.year": "{price}/год",
@@ -649,6 +697,20 @@
         "checkout.cardFine": "Վճարում քարտով։ Քարտի տվյալները մուտքագրում եք անվտանգ վճարման էջում․ լիցենզիայի բանալին ցույց է տրվում և ուղարկվում էլ. փոստով անմիջապես վճարումից հետո։",
         "checkout.continue": "Անցնել անվտանգ վճարմանը",
         "checkout.opening": "Բացվում է անվտանգ վճարման էջը…",
+        "bt.title": "Վճարում բանկային փոխանցումով (USD)",
+        "bt.beneficiary": "Ստացող",
+        "bt.account": "Հաշիվ (USD)",
+        "bt.bank": "Բանկ",
+        "bt.amount": "Գումար",
+        "bt.purpose": "Վճարման նպատակ",
+        "bt.purposeText": "CRM Scoring {plan} — {period}",
+        "bt.copy": "Պատճենել",
+        "bt.copied": "Պատճենված է",
+        "bt.after": "Վճարելուց հետո ուղարկեք անդորրագիրը և ձեր էլ. փոստը",
+        "bt.after2": " հասցեին․ լիցենզիայի բանալին կստանաք մեկ աշխատանքային օրվա ընթացքում։",
+        "bt.mailSubject": "Բանկային փոխանցում՝ CRM Scoring {plan} — {period}",
+        "bt.month": "1 ամիս",
+        "bt.year": "1 տարի",
         "checkout.unavailable": "Այս պլանի առցանց վճարումը դեռ հասանելի չէ։ Գրեք tsovinar.babakhanyan@hotmail.com հասցեին, և մենք ամեն ինչ կկարգավորենք։",
         "price.month": "{price}/ամիս",
         "price.year": "{price}/տարի",
@@ -690,6 +752,20 @@
       $("nav-dashboard").href = withLang("https://ai-lead-generation-scoring.onrender.com/");
       $("nav-account").href = withLang("https://ai-lead-generation-scoring.onrender.com/") + "#account";
     }
+    // Bank transfer box: amount and payment details for the chosen plan.
+    function updateTransfer() {
+      if (!checkoutPlan) return;
+      var plan = checkoutPlan.tier === "pro" ? "Pro" : "Advanced";
+      var period = t(checkoutPlan.interval === "annual" ? "bt.year" : "bt.month");
+      $("bt-amount").textContent = AMOUNTS[checkoutPlan.tier][checkoutPlan.interval].replace("$", "") + " USD";
+      $("bt-purpose").textContent = t("bt.purposeText", { plan: plan, period: period });
+      $("bt-mail").href = "mailto:hello@crmscoring.com?subject=" + encodeURIComponent(t("bt.mailSubject", { plan: plan, period: period }));
+    }
+    function copyText(id, button) {
+      var text = $(id).textContent;
+      var done = function () { button.textContent = t("bt.copied"); setTimeout(function () { button.textContent = t("bt.copy"); }, 1500); };
+      if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, function () {});
+    }
     function setLanguage(next) {
       if (!I18N[next]) return;
       lang = next;
@@ -697,6 +773,7 @@
       applyLanguage();
       // Re-render whatever the script filled in: prices, an open checkout box.
       selectInterval(currentInterval);
+      updateTransfer();
     }
     document.querySelectorAll(".lang-switch button").forEach(function (b) {
       b.addEventListener("click", function () { setLanguage(b.getAttribute("data-lang")); });
@@ -780,6 +857,8 @@
       $("checkout-pay").textContent = t("checkout.continue");
       formError("");
       $("checkout").scrollIntoView({ behavior: "smooth", block: "center" });
+      $("bank-transfer").hidden = false;
+      updateTransfer();
       // Card payment through the bank (Inecobank / ACBA on ArCa) and card
       // checkout appear once the server says they're switched on.
       var plan = checkoutPlan;
@@ -793,7 +872,7 @@
         var bankToo = !!config.bank_card_available;
         $("bank-checkout").hidden = !bankToo;
         $("card-checkout").hidden = !cardToo;
-        if (!cardToo && !bankToo) formError(t("checkout.unavailable"));
+        // Bank transfer is always there, so no "unavailable" message.
       }, function () {});
     }
     function payByBankCard() {
@@ -843,6 +922,7 @@
       $("checkout-cancel").hidden = false;
       $("bank-checkout").hidden = true;
       $("card-checkout").hidden = true;
+      $("bank-transfer").hidden = true;
       formError(t("bank.failed"));
     }
   </script>
