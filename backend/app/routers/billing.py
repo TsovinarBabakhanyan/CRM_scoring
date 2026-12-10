@@ -16,6 +16,7 @@ translated into the few events _handle_event acts on.
 """
 
 import json
+import re
 import secrets
 import sys
 import threading
@@ -47,6 +48,13 @@ from ..config import (
     PRICE_ADVANCED_ANNUAL,
     PRICE_ADVANCED_MONTHLY,
     PRICE_PRO_ANNUAL,
+    POLAR_ACCESS_TOKEN,
+    POLAR_PRODUCT_ADVANCED_ANNUAL,
+    POLAR_PRODUCT_ADVANCED_MONTHLY,
+    POLAR_PRODUCT_PRO_ANNUAL,
+    POLAR_PRODUCT_PRO_MONTHLY,
+    POLAR_SERVER,
+    POLAR_WEBHOOK_SECRET,
     PRICE_PRO_MONTHLY,
     RATE_LIMIT_AUTH,
     STOREFRONT_URL,
@@ -58,6 +66,7 @@ from ..services import telegram_bot
 from ..services.license_email import send_license_email
 from ..i18n import request_lang
 from ..services.arca_billing import ArcaBilling, order_created_at
+from ..services.polar_billing import PolarBilling
 from ..services.stripe_billing import BillingError, StripeBilling
 
 _LICENSING_DIR = Path(__file__).resolve().parents[3] / "licensing"
@@ -77,14 +86,60 @@ _PRODUCT_NAMES = {"pro": "CRM Scoring Pro", "advanced": "CRM Scoring Advanced"}
 _INTERVALS = {"monthly": "month", "annual": "year"}
 
 
+def _polar_configured() -> bool:
+    return bool(POLAR_ACCESS_TOKEN)
+
+
 def _configured() -> bool:
-    return bool(STRIPE_SECRET_KEY)
+    return _polar_configured() or bool(STRIPE_SECRET_KEY)
 
 
-def _api() -> StripeBilling:
+def _polar() -> PolarBilling:
+    return PolarBilling(
+        POLAR_ACCESS_TOKEN,
+        POLAR_SERVER,
+        {
+            ("pro", "monthly"): POLAR_PRODUCT_PRO_MONTHLY,
+            ("pro", "annual"): POLAR_PRODUCT_PRO_ANNUAL,
+            ("advanced", "monthly"): POLAR_PRODUCT_ADVANCED_MONTHLY,
+            ("advanced", "annual"): POLAR_PRODUCT_ADVANCED_ANNUAL,
+        },
+    )
+
+
+def _api() -> StripeBilling | PolarBilling:
+    """The card checkout provider: Polar when it's set up, else Stripe."""
     if not _configured():
         raise HTTPException(status_code=503, detail="Checkout isn't configured on this deployment.")
+    return _polar() if _polar_configured() else StripeBilling(STRIPE_SECRET_KEY)
+
+
+_UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
+
+
+def _is_polar_id(object_id: str) -> bool:
+    # Polar ids are UUIDs; Stripe's start with sub_ / cs_.
+    return bool(_UUID.match(object_id or ""))
+
+
+def _api_for(object_id: str) -> StripeBilling | PolarBilling:
+    """The provider that owns this subscription or checkout, so Stripe
+    subscriptions started before Polar was switched on still cancel there."""
+    if _is_polar_id(object_id):
+        if not _polar_configured():
+            raise HTTPException(status_code=503, detail="Checkout isn't configured on this deployment.")
+        return _polar()
+    if not _polar_configured():
+        return _api()
+    if not STRIPE_SECRET_KEY:
+        raise HTTPException(status_code=503, detail="Checkout isn't configured on this deployment.")
     return StripeBilling(STRIPE_SECRET_KEY)
+
+
+def _environment() -> str:
+    if _polar_configured():
+        return "live" if POLAR_SERVER != "sandbox" else "test"
+    return "live" if STRIPE_SECRET_KEY.startswith(("sk_live_", "rk_live_")) else "test"
 
 
 def _bank_configured() -> bool:
@@ -271,7 +326,7 @@ def billing_config():
         "bank_transfer_available": bool(_config.BANK_TRANSFER_DETAILS),
         **_wallets_available(),
         "currency": BILLING_CURRENCY,
-        "environment": "live" if STRIPE_SECRET_KEY.startswith(("sk_live_", "rk_live_")) else "test",
+        "environment": _environment(),
         "price_monthly": PRICE_PRO_MONTHLY or None,
         "price_annual": PRICE_PRO_ANNUAL or None,
         "price_advanced_monthly": PRICE_ADVANCED_MONTHLY or None,
@@ -322,13 +377,17 @@ def checkout(
 
 @router.get("/session/{session_id}")
 @limiter.limit(RATE_LIMIT_AUTH)
-def checkout_session(request: Request, session_id: str = PathParam(max_length=255, pattern=r"^cs_[A-Za-z0-9_]+$")):
+def checkout_session(
+    request: Request,
+    session_id: str = PathParam(max_length=255, pattern=r"^(cs_[A-Za-z0-9_]+|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$"),
+):
     """Confirms a finished checkout and returns its license key.
 
     Called by the page the buyer is sent back to. Only the buyer has the
     session id, so a reload shows the same key again instead of a new one.
+    Stripe session ids start with cs_; Polar checkout ids are UUIDs.
     """
-    api = _api()
+    api = _api_for(session_id)
     session = _call("look up the checkout session", api.get_checkout, session_id)
     if session.get("mode") != "subscription" or session.get("status") != "complete" or not session.get("subscription_id"):
         raise HTTPException(status_code=409, detail="This payment isn't complete yet.")
@@ -357,7 +416,7 @@ def cancel_subscription(subscription_id: str, *, immediately: bool = False) -> d
         )
         return None
     try:
-        return _api().cancel_subscription(subscription_id, at_period_end=not immediately)
+        return _api_for(subscription_id).cancel_subscription(subscription_id, at_period_end=not immediately)
     except BillingError as exc:
         if exc.status == 404:
             return None
@@ -672,8 +731,45 @@ def _translate(event) -> dict | None:
     return StripeBilling(STRIPE_SECRET_KEY).translate_event(event)
 
 
+@router.post("/polar/webhook")
+async def polar_webhook(request: Request):
+    """Polar's equivalent of the Stripe webhook: first payments (a fallback
+    if the buyer never made it back from checkout), renewals and
+    cancellations. In Polar (Settings -> Webhooks) add
+    https://<backend>/api/billing/polar/webhook, format Raw, with the events
+    order.paid, subscription.active, subscription.updated,
+    subscription.canceled, subscription.uncanceled and subscription.revoked,
+    and set its secret as POLAR_WEBHOOK_SECRET.
+    """
+    payload = await request.body()
+    if not request.headers.get("webhook-signature"):
+        raise HTTPException(status_code=400, detail="Missing webhook signature.")
+    headers = dict(request.headers)
+    # Re-reading the subscription is a blocking Polar call -- keep it off the event loop.
+    return await run_in_threadpool(_handle_polar_webhook, payload, headers)
+
+
+def _parse_polar_webhook(payload: bytes, headers: dict) -> dict:
+    if not (POLAR_ACCESS_TOKEN and POLAR_WEBHOOK_SECRET):
+        raise HTTPException(status_code=503, detail="Webhooks aren't configured on this deployment.")
+    try:
+        return PolarBilling.parse_webhook(payload, headers, POLAR_WEBHOOK_SECRET)
+    except ValueError:
+        raise HTTPException(status_code=403, detail="Invalid webhook signature.")
+
+
+def _handle_polar_webhook(payload: bytes, headers: dict) -> dict:
+    event = _parse_polar_webhook(payload, headers)
+    translated = _call("handle the webhook", _polar().translate_event, event)
+    if translated is None:
+        logger.info("Polar {} ignored", event.get("type"))
+        return {"status": "ignored"}
+    return _handle_event(translated)
+
+
 def _handle_event(event: dict) -> dict:
-    """A verified Stripe event, translated by services/stripe_billing.py."""
+    """A verified Stripe or Polar event, translated by services/stripe_billing.py
+    or services/polar_billing.py."""
     kind = event["type"]
     obj = event["data"]["object"]
 
