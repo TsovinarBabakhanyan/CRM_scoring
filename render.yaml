@@ -45,6 +45,22 @@ services:
         sync: false
       - key: STRIPE_WEBHOOK_SECRET
         sync: false
+      # Polar (polar.sh) card checkout; used instead of Stripe when the
+      # token is set. Webhook: https://<backend>/api/billing/polar/webhook
+      - key: POLAR_ACCESS_TOKEN
+        sync: false
+      - key: POLAR_WEBHOOK_SECRET
+        sync: false
+      - key: POLAR_SERVER
+        value: production
+      - key: POLAR_PRODUCT_PRO_MONTHLY
+        sync: false
+      - key: POLAR_PRODUCT_PRO_ANNUAL
+        sync: false
+      - key: POLAR_PRODUCT_ADVANCED_MONTHLY
+        sync: false
+      - key: POLAR_PRODUCT_ADVANCED_ANNUAL
+        sync: false
       # Card payments via the acquiring bank (ACBA or Inecobank) on ArCa.
       - key: ARCA_MODE
         value: live
