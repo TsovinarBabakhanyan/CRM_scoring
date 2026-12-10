@@ -435,19 +435,6 @@
           <p class="fine" id="checkout-fine" data-i18n="checkout.cardFine">Billed by card. You'll enter your card on a secure payment page; your license key is shown and emailed right after.</p>
           <button type="button" id="checkout-pay" class="btn btn-primary" style="width:100%; font: inherit;" onclick="pay()" data-i18n="checkout.continue">Continue to secure checkout</button>
         </div>
-        <!-- Pay by bank transfer to the seller's USD account: always available, no payment provider needed. -->
-        <div id="bank-transfer">
-          <h4 data-i18n="bt.title">Pay by bank transfer (USD)</h4>
-          <dl class="bank-details">
-            <dt data-i18n="bt.beneficiary">Beneficiary</dt><dd>Tsovinar Babakhanyan</dd>
-            <dt data-i18n="bt.account">Account (USD)</dt><dd><span class="mono" id="bt-account">2050069064111020</span> <button type="button" class="link-btn" onclick="copyText('bt-account', this)" data-i18n="bt.copy">Copy</button></dd>
-            <dt data-i18n="bt.bank">Bank</dt><dd>Inecobank CJSC, Yerevan, Armenia</dd>
-            <dt>SWIFT</dt><dd class="mono">INJSAM22</dd>
-            <dt data-i18n="bt.amount">Amount</dt><dd id="bt-amount"></dd>
-            <dt data-i18n="bt.purpose">Payment details</dt><dd id="bt-purpose"></dd>
-          </dl>
-          <p class="fine"><span data-i18n="bt.after">After paying, send the receipt and your email to</span> <a id="bt-mail" href="mailto:hello@crmscoring.com">hello@crmscoring.com</a><span data-i18n="bt.after2"> — your license key arrives within one business day.</span></p>
-        </div>
         <!-- Pay by bank transfer: an invoice with the seller's bank details, shown once the server says it's offered. -->
         <div id="transfer-checkout" hidden>
           <p class="fine" data-i18n="transfer.fine">Need an invoice for your company? Get one with a reference number — your license key is emailed automatically as soon as the transfer arrives (usually 1–3 business days).</p>
@@ -826,14 +813,8 @@
       $("nav-account").href = withLang("https://ai-lead-generation-scoring.onrender.com/") + "#account";
     }
     // Bank transfer box: amount and payment details for the chosen plan.
-    function updateTransfer() {
-      if (!checkoutPlan) return;
-      var plan = checkoutPlan.tier === "pro" ? "Pro" : "Advanced";
-      var period = t(checkoutPlan.interval === "annual" ? "bt.year" : "bt.month");
-      $("bt-amount").textContent = AMOUNTS[checkoutPlan.tier][checkoutPlan.interval].replace("$", "") + " USD";
-      $("bt-purpose").textContent = t("bt.purposeText", { plan: plan, period: period });
-      $("bt-mail").href = "mailto:hello@crmscoring.com?subject=" + encodeURIComponent(t("bt.mailSubject", { plan: plan, period: period }));
-    }
+    // Bank transfer details were removed: card checkout (Polar) is the way to pay.
+    function updateTransfer() {}
     function copyText(id, button) {
       var text = $(id).textContent;
       var done = function () { button.textContent = t("bt.copied"); setTimeout(function () { button.textContent = t("bt.copy"); }, 1500); };
@@ -930,8 +911,6 @@
       $("checkout-pay").textContent = t("checkout.continue");
       formError("");
       $("checkout").scrollIntoView({ behavior: "smooth", block: "center" });
-      $("bank-transfer").hidden = false;
-      updateTransfer();
       // Card payment through the bank (Inecobank / ACBA on ArCa) and card
       // checkout appear once the server says they're switched on.
       var plan = checkoutPlan;
@@ -1074,7 +1053,6 @@
       $("card-checkout").hidden = true;
       $("transfer-checkout").hidden = true;
       $("wallet-checkout").hidden = true;
-      $("bank-transfer").hidden = true;
       formError(t("bank.failed"));
     }
   </script>
