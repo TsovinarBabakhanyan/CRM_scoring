@@ -152,10 +152,12 @@ POLAR_WEBHOOK_SECRET = os.getenv("POLAR_WEBHOOK_SECRET", "").strip()
 POLAR_SERVER = os.getenv("POLAR_SERVER", "production").strip().lower()
 # The Polar product of each plan (Products -> the product -> its ID). Polar
 # products have a fixed price, so these must match the PRICE_* values below.
-POLAR_PRODUCT_PRO_MONTHLY = os.getenv("POLAR_PRODUCT_PRO_MONTHLY", "").strip()
-POLAR_PRODUCT_PRO_ANNUAL = os.getenv("POLAR_PRODUCT_PRO_ANNUAL", "").strip()
-POLAR_PRODUCT_ADVANCED_MONTHLY = os.getenv("POLAR_PRODUCT_ADVANCED_MONTHLY", "").strip()
-POLAR_PRODUCT_ADVANCED_ANNUAL = os.getenv("POLAR_PRODUCT_ADVANCED_ANNUAL", "").strip()
+# Defaults are the CRM Scoring products on polar.sh (IDs aren't secret);
+# set the env vars only to use other products.
+POLAR_PRODUCT_PRO_MONTHLY = os.getenv("POLAR_PRODUCT_PRO_MONTHLY", "").strip() or "afd8b46c-3ca6-46b4-8eb9-b1cd57dfa029"
+POLAR_PRODUCT_PRO_ANNUAL = os.getenv("POLAR_PRODUCT_PRO_ANNUAL", "").strip() or "25f426c3-5a3c-4fe9-9667-4138c0b77bb9"
+POLAR_PRODUCT_ADVANCED_MONTHLY = os.getenv("POLAR_PRODUCT_ADVANCED_MONTHLY", "").strip() or "2675651d-1ce7-4859-9944-cf8593b62f1e"
+POLAR_PRODUCT_ADVANCED_ANNUAL = os.getenv("POLAR_PRODUCT_ADVANCED_ANNUAL", "").strip() or "38b69279-c1f8-4e11-8ff8-50fdec9bbe7c"
 # Card payments through an Armenian bank's ArCa gateway (internet acquiring
 # from ACBA, Inecobank, ...): buyers pay with any card, from any bank, and
 # the money lands in the seller's account at the acquiring bank. The API
